@@ -4,7 +4,7 @@ Pi uses environment variables in three ways:
 
 - Variables such as `PI_OFFLINE` configure the Pi process.
 - Pi sets process markers so child processes can identify Pi as the launching agent.
-- Commands run through Pi's shell entry points — the LLM-callable shell tools and user-entered `!` / `!!` commands — receive `PI_*` variables describing the current session.
+- Commands run through Pi's shell entry points — the LLM-callable shell tools, user-entered `!` / `!!` commands, and RPC `bash` requests — receive `PI_*` variables describing the current session.
 
 Provider API-key variables are documented separately in [Providers](providers.md#use-an-api-key-from-the-environment).
 
@@ -46,7 +46,7 @@ if [ -n "$PI_SESSION_FILE" ]; then
 fi
 ```
 
-These variables are injected wherever Pi runs a shell command for you: the LLM-callable `bash` and `powershell` tools, user-entered `!` / `!!` commands, and RPC `bash` requests. Processes Pi starts outside such a command inherit only the process markers above.
+These variables are injected wherever Pi runs a shell command for you: the LLM-callable `bash` and `powershell` tools, user-entered `!` / `!!` commands, and RPC `bash` requests. Processes Pi starts in any other way — extension helpers, MCP servers, the external editor — inherit Pi's own environment instead: the process markers above plus whatever Pi itself was started with.
 
 ### Custom Shell Tools
 

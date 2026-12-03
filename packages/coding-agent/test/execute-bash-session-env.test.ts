@@ -46,10 +46,17 @@ describe("executeBash session environment", () => {
 			resourceLoader,
 		});
 
-		const inheritedSessionId = process.env.PI_SESSION_ID;
-		const inheritedModel = process.env.PI_MODEL;
-		process.env.PI_SESSION_ID = "stale-session-id";
-		process.env.PI_MODEL = "stale-model";
+		// Every variable must come from this session, not from the environment Pi
+		// inherited: seed all five with stale values and check each one.
+		const staleValues = {
+			PI_SESSION_ID: "stale-session-id",
+			PI_SESSION_FILE: "/tmp/stale-session.jsonl",
+			PI_PROVIDER: "stale-provider",
+			PI_MODEL: "stale-model",
+			PI_REASONING_LEVEL: "max",
+		};
+		const inherited = Object.fromEntries(Object.keys(staleValues).map((key) => [key, process.env[key]]));
+		for (const [key, value] of Object.entries(staleValues)) process.env[key] = value;
 		try {
 			const result = await session.executeBash(
 				`printf '%s' "$PI_SESSION_ID|$PI_SESSION_FILE|$PI_PROVIDER|$PI_MODEL|$PI_REASONING_LEVEL"`,
@@ -59,10 +66,10 @@ describe("executeBash session environment", () => {
 				[session.sessionId, session.sessionFile ?? "", model.provider, model.id, session.thinkingLevel].join("|"),
 			);
 		} finally {
-			if (inheritedSessionId === undefined) delete process.env.PI_SESSION_ID;
-			else process.env.PI_SESSION_ID = inheritedSessionId;
-			if (inheritedModel === undefined) delete process.env.PI_MODEL;
-			else process.env.PI_MODEL = inheritedModel;
+			for (const [key, value] of Object.entries(inherited)) {
+				if (value === undefined) delete process.env[key];
+				else process.env[key] = value;
+			}
 		}
 
 		session.dispose();
