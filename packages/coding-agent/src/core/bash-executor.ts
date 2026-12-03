@@ -22,6 +22,8 @@ export interface BashExecutorOptions {
 	onChunk?: (chunk: string) => void;
 	/** AbortSignal for cancellation */
 	signal?: AbortSignal;
+	/** Spawn environment for the shell; unset means Pi's own shell environment */
+	env?: NodeJS.ProcessEnv;
 }
 
 export interface BashResult {
@@ -118,7 +120,7 @@ export async function executeBashWithOperations(
 
 	let exitCode: number | null = null;
 	try {
-		({ exitCode } = await operations.exec(command, cwd, { onData, signal: options?.signal }));
+		({ exitCode } = await operations.exec(command, cwd, { onData, signal: options?.signal, env: options?.env }));
 	} catch (err) {
 		// An aborted command still returns the output it produced so far
 		if (!options?.signal?.aborted) {

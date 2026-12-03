@@ -183,6 +183,53 @@ export interface BashSpawnContext {
 
 export type BashSpawnHook = (context: BashSpawnContext) => BashSpawnContext;
 
+/**
+ * Session state a spawned shell receives as `PI_*` variables. `ExtensionContext`
+ * satisfies this shape, so the tool path passes its context unchanged; callers
+ * without an extension context (interactive `!`/`!!` and RPC `bash`) pass what the
+ * session itself knows.
+ */
+export type SessionEnvironmentSource = Pick<ExtensionContext, "sessionManager" | "model" | "thinkingLevel">;
+
+function clearSessionEnvironment(env: NodeJS.ProcessEnv): void {
+	delete env.PI_SESSION_ID;
+	delete env.PI_SESSION_FILE;
+	delete env.PI_PROVIDER;
+	delete env.PI_MODEL;
+	delete env.PI_REASONING_LEVEL;
+}
+
+/**
+ * Clear inherited `PI_*` session variables, then set the ones from `source`. Clearing
+ * first keeps a nested Pi from reporting a previous session's identity. `source` is
+ * undefined when the caller opted out of exposing session metadata.
+ */
+function applySessionEnvironment(env: NodeJS.ProcessEnv, source: SessionEnvironmentSource | undefined): void {
+	clearSessionEnvironment(env);
+	if (!source) return;
+	const model = source.model;
+	env.PI_SESSION_ID = source.sessionManager.getSessionId();
+	const sessionFile = source.sessionManager.getSessionFile();
+	if (sessionFile) env.PI_SESSION_FILE = sessionFile;
+	if (model) {
+		env.PI_PROVIDER = model.provider;
+		env.PI_MODEL = model.id;
+	}
+	if (source.thinkingLevel) env.PI_REASONING_LEVEL = source.thinkingLevel;
+}
+
+/**
+ * Spawn environment for `AgentSession.executeBash`, the path user-entered `!`/`!!`
+ * commands and RPC `bash` take: Pi's shell environment plus the same `PI_*` session
+ * variables the bash tool injects, resolved from the session instead of from an
+ * extension context (that path never has one).
+ */
+export function createSessionShellEnv(source: SessionEnvironmentSource): NodeJS.ProcessEnv {
+	const env: NodeJS.ProcessEnv = { ...getShellEnv() };
+	applySessionEnvironment(env, source);
+	return env;
+}
+
 function resolveSpawnContext(
 	command: string,
 	cwd: string,
@@ -191,22 +238,8 @@ function resolveSpawnContext(
 	ctx: ExtensionContext | undefined,
 ): BashSpawnContext {
 	const env = { ...getShellEnv() };
-	delete env.PI_SESSION_ID;
-	delete env.PI_SESSION_FILE;
-	delete env.PI_PROVIDER;
-	delete env.PI_MODEL;
-	delete env.PI_REASONING_LEVEL;
-	if (exposeSessionEnvironment && ctx) {
-		const model = ctx.model;
-		env.PI_SESSION_ID = ctx.sessionManager.getSessionId();
-		const sessionFile = ctx.sessionManager.getSessionFile();
-		if (sessionFile) env.PI_SESSION_FILE = sessionFile;
-		if (model) {
-			env.PI_PROVIDER = model.provider;
-			env.PI_MODEL = model.id;
-		}
-		if (ctx.thinkingLevel) env.PI_REASONING_LEVEL = ctx.thinkingLevel;
-	}
+	if (exposeSessionEnvironment) applySessionEnvironment(env, ctx);
+	else clearSessionEnvironment(env);
 	const baseContext: BashSpawnContext = { command, cwd, env };
 	return spawnHook ? spawnHook(baseContext) : baseContext;
 }

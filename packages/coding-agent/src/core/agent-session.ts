@@ -145,7 +145,7 @@ import {
 	type NormalizedBuildSystemPromptOptions,
 	normalizeBuildSystemPromptOptions,
 } from "./system-prompt.ts";
-import { type BashOperations, createLocalBashOperations } from "./tools/bash.ts";
+import { type BashOperations, createLocalBashOperations, createSessionShellEnv } from "./tools/bash.ts";
 import { createAllToolDefinitions } from "./tools/index.ts";
 import { createToolDefinitionFromAgentTool } from "./tools/tool-definition-wrapper.ts";
 import { addUsageToTotals, combineUsage, createUsageTotals } from "./usage-totals.ts";
@@ -3954,6 +3954,13 @@ export class AgentSession {
 						this._emit({ type: "bash_execution_update", id: options?.id, delta });
 					},
 					signal: abortController.signal,
+					// User-entered `!`/`!!` and RPC bash run here, not through the bash tool,
+					// so the PI_* session variables have to be built from the session itself.
+					env: createSessionShellEnv({
+						sessionManager: this.sessionManager,
+						model: this.model,
+						thinkingLevel: this.thinkingLevel,
+					}),
 				},
 			);
 
