@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- User-entered `!` / `!!` commands and RPC `bash` requests now receive the `PI_*` session environment (`PI_SESSION_ID`, `PI_SESSION_FILE`, `PI_PROVIDER`, `PI_MODEL`, `PI_REASONING_LEVEL`) that the `bash` tool already exposes, so identity-dependent tooling works from an interactive shell command.
+
 ## [1.4.0] - 2026-10-21
 
 ### New Features
