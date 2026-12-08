@@ -61,6 +61,7 @@ class SessionSelectorHeader implements Component {
 	private loading = false;
 	private loadProgress: { loaded: number; total: number } | null = null;
 	private showPath = false;
+	private showSidechains = false;
 	private confirmingDeletePath: string | null = null;
 	private statusMessage: { type: "info" | "error"; message: string } | null = null;
 	private statusTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -97,6 +98,10 @@ class SessionSelectorHeader implements Component {
 
 	setShowPath(showPath: boolean): void {
 		this.showPath = showPath;
+	}
+
+	setShowSidechains(showSidechains: boolean): void {
+		this.showSidechains = showSidechains;
 	}
 
 	setShowRenameHint(show: boolean): void {
@@ -165,12 +170,14 @@ class SessionSelectorHeader implements Component {
 			hintLine2 = "";
 		} else {
 			const pathState = this.showPath ? "(on)" : "(off)";
+			const sidechainState = this.showSidechains ? "(on)" : "(off)";
 			const sep = theme.fg("muted", " · ");
 			const hint1 =
 				keyHint("tui.input.tab", "scope") + sep + theme.fg("muted", 're:<pattern> regex · "phrase" exact');
 			const hint2Parts = [
 				keyHint("app.session.toggleSort", "sort"),
 				keyHint("app.session.toggleNamedFilter", "named"),
+				keyHint("app.session.toggleSidechainFilter", `spawned ${sidechainState}`),
 				keyHint("app.session.delete", "delete"),
 				keyHint("app.session.togglePath", `path ${pathState}`),
 			];
@@ -293,6 +300,8 @@ class SessionList implements Component, Focusable {
 	private showCwd = false;
 	private sortMode: SortMode = "threaded";
 	private nameFilter: NameFilter = "all";
+	private showSidechains = false;
+	private hiddenSidechainCount = 0;
 	private keybindings: KeybindingsManager;
 	private showPath = false;
 	private confirmingDeletePath: string | null = null;
@@ -303,6 +312,7 @@ class SessionList implements Component, Focusable {
 	public onToggleScope?: () => void;
 	public onToggleSort?: () => void;
 	public onToggleNameFilter?: () => void;
+	public onToggleSidechainFilter?: () => void;
 	public onTogglePath?: (showPath: boolean) => void;
 	public onDeleteConfirmationChange?: (path: string | null) => void;
 	public onDeleteSession?: (sessionPath: string) => Promise<void>;
@@ -325,6 +335,7 @@ class SessionList implements Component, Focusable {
 		showCwd: boolean,
 		sortMode: SortMode,
 		nameFilter: NameFilter,
+		showSidechains: boolean,
 		keybindings: KeybindingsManager,
 		currentSessionFilePath?: string,
 	) {
@@ -334,6 +345,7 @@ class SessionList implements Component, Focusable {
 		this.showCwd = showCwd;
 		this.sortMode = sortMode;
 		this.nameFilter = nameFilter;
+		this.showSidechains = showSidechains;
 		this.keybindings = keybindings;
 		this.currentSessionCanonicalPath = canonicalizePath(currentSessionFilePath);
 		this.filterSessions("");
@@ -359,6 +371,11 @@ class SessionList implements Component, Focusable {
 		this.filterSessions(this.searchInput.getValue());
 	}
 
+	setShowSidechains(showSidechains: boolean): void {
+		this.showSidechains = showSidechains;
+		this.filterSessions(this.searchInput.getValue());
+	}
+
 	setSessions(sessions: SessionInfo[], showCwd: boolean): void {
 		const selectedPath = this.selectionTouched ? this.getSelectedSessionPath() : undefined;
 		this.allSessions = sessions;
@@ -374,8 +391,11 @@ class SessionList implements Component, Focusable {
 
 	private filterSessions(query: string): void {
 		const trimmed = query.trim();
+		const kindFiltered = this.showSidechains
+			? this.allSessions
+			: this.allSessions.filter((session) => this.isSessionVisible(session));
 		const nameFiltered =
-			this.nameFilter === "all" ? this.allSessions : this.allSessions.filter((session) => hasSessionName(session));
+			this.nameFilter === "all" ? kindFiltered : kindFiltered.filter((session) => hasSessionName(session));
 
 		if (this.sortMode === "threaded" && !trimmed) {
 			// Threaded mode without search: show tree structure
@@ -392,6 +412,18 @@ class SessionList implements Component, Focusable {
 			}));
 		}
 		this.selectedIndex = Math.min(this.selectedIndex, Math.max(0, this.filteredSessions.length - 1));
+		this.hiddenSidechainCount = this.showSidechains
+			? 0
+			: this.allSessions.filter((session) => !this.isSessionVisible(session)).length;
+	}
+
+	/**
+	 * Sidechains are sessions that another session spawned through a tool run instead
+	 * of forking them, such as subagent runs. They stay out of the list unless shown,
+	 * and the active session is never hidden.
+	 */
+	private isSessionVisible(session: SessionInfo): boolean {
+		return this.showSidechains || session.sidechain !== true || this.isCurrentSessionPath(session.path);
 	}
 
 	private setConfirmingDeletePath(path: string | null): void {
@@ -435,6 +467,9 @@ class SessionList implements Component, Focusable {
 				} else {
 					emptyMessage = `  No named sessions in current folder. Press ${toggleKey} to show all, or Tab to view all.`;
 				}
+			} else if (this.hiddenSidechainCount > 0 && !this.searchInput.getValue().trim()) {
+				const toggleKey = keyText("app.session.toggleSidechainFilter");
+				emptyMessage = `  No sessions here. Press ${toggleKey} to show ${this.hiddenSidechainCount} spawned session${this.hiddenSidechainCount === 1 ? "" : "s"}.`;
 			} else if (this.showCwd) {
 				// "All" scope - no sessions anywhere that match filter
 				emptyMessage = "  No sessions found";
@@ -570,6 +605,11 @@ class SessionList implements Component, Focusable {
 
 		if (this.keybindings.matches(keyData, "app.session.toggleNamedFilter")) {
 			this.onToggleNameFilter?.();
+			return;
+		}
+
+		if (this.keybindings.matches(keyData, "app.session.toggleSidechainFilter")) {
+			this.onToggleSidechainFilter?.();
 			return;
 		}
 
@@ -713,6 +753,7 @@ export class SessionSelectorComponent extends Container implements Focusable {
 	private scope: SessionScope = "current";
 	private sortMode: SortMode = "threaded";
 	private nameFilter: NameFilter = "all";
+	private showSidechains: boolean;
 	private currentSessions: SessionInfo[] | null = null;
 	private allSessions: SessionInfo[] | null = null;
 	private currentSessionsLoader: SessionsLoader;
@@ -765,6 +806,7 @@ export class SessionSelectorComponent extends Container implements Focusable {
 			renameSession?: (sessionPath: string, currentName: string | undefined) => Promise<void>;
 			showRenameHint?: boolean;
 			keybindings?: KeybindingsManager;
+			showSidechains?: boolean;
 		},
 		currentSessionFilePath?: string,
 	) {
@@ -773,11 +815,13 @@ export class SessionSelectorComponent extends Container implements Focusable {
 		this.currentSessionsLoader = currentSessionsLoader;
 		this.allSessionsLoader = allSessionsLoader;
 		this.requestRender = requestRender;
+		this.showSidechains = options?.showSidechains ?? false;
 		this.header = new SessionSelectorHeader(this.scope, this.sortMode, this.nameFilter, this.requestRender);
 		const renameSession = options?.renameSession;
 		this.renameSession = renameSession;
 		this.canRename = !!renameSession;
 		this.header.setShowRenameHint(options?.showRenameHint ?? this.canRename);
+		this.header.setShowSidechains(this.showSidechains);
 
 		// Create session list (starts empty, will be populated after load)
 		this.sessionList = new SessionList(
@@ -785,6 +829,7 @@ export class SessionSelectorComponent extends Container implements Focusable {
 			false,
 			this.sortMode,
 			this.nameFilter,
+			this.showSidechains,
 			this.keybindings,
 			currentSessionFilePath,
 		);
@@ -815,6 +860,7 @@ export class SessionSelectorComponent extends Container implements Focusable {
 		this.sessionList.onToggleScope = () => this.toggleScope();
 		this.sessionList.onToggleSort = () => this.toggleSortMode();
 		this.sessionList.onToggleNameFilter = () => this.toggleNameFilter();
+		this.sessionList.onToggleSidechainFilter = () => this.toggleShowSidechains();
 		this.sessionList.onRenameSession = (sessionPath) => {
 			if (!renameSession) return;
 			if (this.scope === "current" ? this.currentLoad : this.allLoad) return;
@@ -1018,6 +1064,13 @@ export class SessionSelectorComponent extends Container implements Focusable {
 		this.nameFilter = this.nameFilter === "all" ? "named" : "all";
 		this.header.setNameFilter(this.nameFilter);
 		this.sessionList.setNameFilter(this.nameFilter);
+		this.requestRender();
+	}
+
+	private toggleShowSidechains(): void {
+		this.showSidechains = !this.showSidechains;
+		this.header.setShowSidechains(this.showSidechains);
+		this.sessionList.setShowSidechains(this.showSidechains);
 		this.requestRender();
 	}
 

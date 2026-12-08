@@ -45,7 +45,11 @@ export async function selectSession(
 				process.exit(0);
 			},
 			() => ui.requestRender(),
-			{ showRenameHint: false, keybindings },
+			{
+				showRenameHint: false,
+				keybindings,
+				showSidechains: settingsManager.getShowSidechainSessions(),
+			},
 		);
 
 		ui.addChild(selector);

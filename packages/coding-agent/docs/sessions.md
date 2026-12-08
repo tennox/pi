@@ -17,6 +17,8 @@ Use `/name` or `--name` to assign a recognizable session name. Run `/session` to
 
 The session picker lets you search, rename, and delete sessions. It can also show paths, change sorting, and limit results to named sessions. See [Keybindings](keybindings.md#sessions) for its shortcuts.
 
+The picker lists your own sessions. Sessions that another session spawned through a tool run, such as subagent runs, are sidechains: they start their own transcript instead of continuing the parent conversation, and the picker hides them. Press `ctrl+b` in the picker to show them, for example to resume one deliberately, or set [`sessionPicker.showSidechains`](settings.md#sessions-and-context) to always show them. A sidechain stays reachable without the picker through `pi --session <id-or-path>`.
+
 ## Choose how to branch
 
 Pi stores entries as a tree, so returning to an earlier point does not erase the branch you leave.

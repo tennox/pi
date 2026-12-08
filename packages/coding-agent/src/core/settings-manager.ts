@@ -60,7 +60,6 @@ const DEFAULT_COMPACTION_TOKEN_SETTINGS: Required<CompactionModelOverride> = {
 	keepRecentTokens: SETTINGS_DEFAULTS.compaction.keepRecentTokens,
 };
 
-
 function isMergeableObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -693,6 +692,10 @@ export class SettingsManager {
 	getSessionDir(): string | undefined {
 		const sessionDir = this.settings.sessionDir;
 		return sessionDir ? normalizePath(sessionDir) : sessionDir;
+	}
+
+	getShowSidechainSessions(): boolean {
+		return this.settings.sessionPicker?.showSidechains ?? SETTINGS_DEFAULTS.sessionPicker.showSidechains;
 	}
 
 	getDefaultProvider(): string | undefined {

@@ -243,6 +243,10 @@
       "$ref": "#/$defs/KeybindingValue",
       "description": "Toggle named session filter"
     },
+    "app.session.toggleSidechainFilter": {
+      "$ref": "#/$defs/KeybindingValue",
+      "description": "Toggle spawned-session filter"
+    },
     "app.editor.external": {
       "$ref": "#/$defs/KeybindingValue",
       "description": "Open external editor"

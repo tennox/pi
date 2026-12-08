@@ -5719,6 +5719,7 @@ export class InteractiveMode {
 					},
 					showRenameHint: true,
 					keybindings: this.keybindings,
+					showSidechains: this.settingsManager.getShowSidechainSessions(),
 				},
 
 				this.sessionManager.getSessionFile(),
