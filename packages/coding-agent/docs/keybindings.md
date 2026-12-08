@@ -141,6 +141,7 @@ On native Windows, `app.suspend` has no default because Windows terminals do not
 | `app.session.togglePath` | `ctrl+p` | Toggle path display |
 | `app.session.toggleSort` | `ctrl+s` | Toggle sort mode |
 | `app.session.toggleNamedFilter` | `ctrl+n` | Toggle named-only filter |
+| `app.session.toggleSidechainFilter` | `ctrl+b` | Show or hide spawned sessions (subagent runs) |
 | `app.session.rename` | `ctrl+r` | Rename session |
 | `app.session.delete` | `ctrl+d` | Delete session |
 | `app.session.deleteNoninvasive` | `ctrl+backspace` | Delete session when query is empty |

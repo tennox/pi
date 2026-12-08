@@ -56,6 +56,10 @@ const APP_KEYBINDINGS = {
 		defaultKeys: "ctrl+n",
 		description: "Toggle named session filter",
 	},
+	"app.session.toggleSidechainFilter": {
+		defaultKeys: "ctrl+b",
+		description: "Toggle spawned-session filter",
+	},
 	"app.editor.external": {
 		defaultKeys: "ctrl+g",
 		description: "Open external editor",

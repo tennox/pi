@@ -199,6 +199,16 @@
         }
       }
     },
+    "sessionPicker": {
+      "type": "object",
+      "properties": {
+        "showSidechains": {
+          "type": "boolean",
+          "description": "Show sessions spawned by another session's tool run, such as subagent runs, in the session picker.",
+          "default": false
+        }
+      }
+    },
     "hideThinkingBlock": {
       "type": "boolean",
       "default": false
@@ -732,6 +742,20 @@
       "type": "boolean",
       "description": "No effect in regular TUI mode.",
       "default": true
+    },
+    "fullscreenCopyOnSelectTarget": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "clipboard"
+        },
+        {
+          "type": "string",
+          "const": "primary"
+        }
+      ],
+      "description": "Where selected text is copied in fullscreen mode. \"primary\" writes the X11/Wayland PRIMARY selection (middle-click paste) on Linux; platforms without a primary selection (macOS, Windows, Termux, WSL) use the clipboard. No effect in regular TUI mode.",
+      "default": "clipboard"
     },
     "fullscreenWheelScrollLines": {
       "anyOf": [

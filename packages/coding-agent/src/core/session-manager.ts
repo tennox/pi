@@ -235,6 +235,12 @@ export interface SessionInfo {
 	name?: string;
 	/** Path to the parent session (if this session was forked). */
 	parentSessionPath?: string;
+	/**
+	 * True when the parent session spawned this one through a tool run instead of
+	 * forking it: the transcript starts with its own work rather than continuing
+	 * the parent's history. Subagent runs are sidechains; `/fork` and `--fork` are not.
+	 */
+	sidechain?: boolean;
 	created: Date;
 	modified: Date;
 	messageCount: number;
@@ -809,6 +815,7 @@ async function buildSessionInfo(
 		const allMessages: string[] = [];
 		let name: string | undefined;
 		let lastActivityTime: number | undefined;
+		let earliestEntryTime: number | undefined;
 
 		const rl = createInterface({
 			input: createReadStream(filePath, { encoding: "utf8", signal }),
@@ -828,6 +835,13 @@ async function buildSessionInfo(
 			// Extract session name (use latest, including explicit clears)
 			if (entry.type === "session_info") {
 				name = entry.name?.trim() || undefined;
+			}
+
+			// A forked session inherits entries written before its own header; a spawned
+			// one starts its transcript at the header or later.
+			const entryTime = typeof entry.timestamp === "string" ? new Date(entry.timestamp).getTime() : NaN;
+			if (!Number.isNaN(entryTime)) {
+				earliestEntryTime = Math.min(earliestEntryTime ?? entryTime, entryTime);
 			}
 
 			if (entry.type !== "message") continue;
@@ -856,6 +870,10 @@ async function buildSessionInfo(
 		const cwd = typeof header.cwd === "string" ? header.cwd : "";
 		const parentSessionPath = header.parentSession;
 		const headerTime = typeof header.timestamp === "string" ? new Date(header.timestamp).getTime() : NaN;
+		const sidechain =
+			parentSessionPath !== undefined &&
+			!Number.isNaN(headerTime) &&
+			(earliestEntryTime === undefined || earliestEntryTime >= headerTime);
 		const modified =
 			typeof lastActivityTime === "number" && lastActivityTime > 0
 				? new Date(lastActivityTime)
@@ -869,6 +887,7 @@ async function buildSessionInfo(
 			cwd,
 			name,
 			parentSessionPath,
+			sidechain,
 			created: new Date(header.timestamp),
 			modified,
 			messageCount,

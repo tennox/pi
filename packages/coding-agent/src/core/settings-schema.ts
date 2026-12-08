@@ -41,6 +41,16 @@ const BranchSummarySettingsSchema = Type.Object({
 	),
 });
 
+const SessionPickerSettingsSchema = Type.Object({
+	showSidechains: Type.Optional(
+		Type.Boolean({
+			description:
+				"Show sessions spawned by another session's tool run, such as subagent runs, in the session picker.",
+			default: SETTINGS_DEFAULTS.sessionPicker.showSidechains,
+		}),
+	),
+});
+
 const ProviderRetrySettingsSchema = Type.Object({
 	timeoutMs: Type.Optional(Type.Number({ description: "SDK or provider request timeout in milliseconds." })),
 	maxRetries: Type.Optional(Type.Number({ description: "SDK or provider retry attempts." })),
@@ -242,6 +252,7 @@ export const SettingsSchema = Type.Object(
 		compaction: Type.Optional(CompactionSettingsSchema),
 		branchSummary: Type.Optional(BranchSummarySettingsSchema),
 		retry: Type.Optional(RetrySettingsSchema),
+		sessionPicker: Type.Optional(SessionPickerSettingsSchema),
 		hideThinkingBlock: Type.Optional(Type.Boolean({ default: SETTINGS_DEFAULTS.hideThinkingBlock })),
 		showCacheMissNotices: Type.Optional(
 			Type.Boolean({
