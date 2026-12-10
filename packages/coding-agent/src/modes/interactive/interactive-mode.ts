@@ -202,6 +202,7 @@ import { editInExternalEditor } from "./external-editor.ts";
 import { refreshModelCatalogs } from "./model-catalog-refresh.ts";
 import { getModelSearchPenalty, getModelSearchText } from "./model-search.ts";
 import { ProgramResumeReporter } from "./program-resume-reporter.ts";
+import { modelStatusCompleter, ProgramStatusLine } from "./program-status-line.ts";
 import { type BlockedStatus, dialogBlockedStatus, ProgramStatusReporter } from "./program-status-reporter.ts";
 import { shareSession } from "./session-share.ts";
 import {
@@ -686,6 +687,21 @@ export class InteractiveMode {
 		// `agent/<id>`, so a consumer that resolves agents by registry id finds this pane's record.
 		() => this.sessionManager.getSessionId(),
 	);
+
+	/**
+	 * The `msg` of working, done, and idle status records: one short LLM line of what the agent is
+	 * doing, generated on the pinned cheap model and refreshed at run moments (see
+	 * {@link ProgramStatusLine}). Fire-and-forget: it never delays a run, and on failure the record
+	 * keeps the last known line or falls back to the session name.
+	 */
+	private readonly programStatusLine = new ProgramStatusLine({
+		complete: modelStatusCompleter(
+			() => this.session.extensionRunner.getModelRegistry(),
+			() => this.session.model,
+		),
+		task: () => this.sessionManager.getSessionName(),
+		onLine: (line) => this.programStatus.setStatusLine(line),
+	});
 
 	/** Reports how to resume the session to terminals that support OSC 7577. Undefined without a token. */
 	private readonly programResume: ProgramResumeReporter | undefined;
@@ -2331,6 +2347,7 @@ export class InteractiveMode {
 		this.unsubscribe?.();
 		this.unsubscribe = undefined;
 		this.programStatus.reset();
+		this.programStatusLine.reset();
 		this.programResume?.report();
 		this.applyRuntimeSettings();
 
@@ -3659,6 +3676,7 @@ export class InteractiveMode {
 		}
 
 		this.footer.invalidate();
+		this.programStatusLine.handleEvent(event);
 		this.programStatus.handleEvent(event);
 		// The session file, and with it the resume command, appears when the first prompt is written, which
 		// happens after its message_end reaches listeners. The reply's message_start or the run's end sees it.

@@ -2,11 +2,19 @@ import { type ProgramStatus, programStatusId, type Terminal } from "@earendil-wo
 import { APP_NAME } from "../../config.ts";
 import type { AgentSessionEvent } from "../../core/agent-session.ts";
 
-export type BlockedStatus = { kind: NonNullable<ProgramStatus["kind"]>; message: string };
+export type BlockedStatus = {
+	kind: NonNullable<ProgramStatus["kind"]>;
+	/** The question's first line: the record's `title`. */
+	message: string;
+	/** The dialog's detail lines (paths and the like), flattened. Part of the record's `msg`. */
+	details?: string;
+};
 
-/** Blocked status for a dialog. Its message is the first line of the title; later lines hold details such as paths. */
+/** Blocked status for a dialog. Its first line is the question; later lines hold details such as paths. */
 export function dialogBlockedStatus(kind: BlockedStatus["kind"], title: string): BlockedStatus {
-	return { kind, message: title.split(/\r?\n/, 1)[0] };
+	const [question = "", ...rest] = title.split(/\r?\n/);
+	const details = rest.join(" ").replace(/\s+/g, " ").trim();
+	return details ? { kind, message: question.trim(), details } : { kind, message: question.trim() };
 }
 
 function firstLine(text: string | undefined): string {
@@ -28,13 +36,20 @@ function recordId(registryId: string | undefined): string | undefined {
 /**
  * Reports interactive-mode state to the terminal (OSC 7501): `working` during agent runs and
  * compaction, `blocked` while a dialog waits for the user, then `done`, `error`, or `idle` once the run
- * settles. Messages are limited to the session name, dialog titles, and the first line of errors; prompts
- * and assistant output are never reported.
+ * settles. Prompts and assistant output are never reported.
  *
- * Every report is addressed to the `agent/<registry id>` record ({@link recordId}), and a blocked
- * report carries the dialog's question as its `title`, so clients that prefer a record's title
- * (Chompy's board cards, Rex tabs) lead with what the agent is asking rather than with the
- * terminal's own title.
+ * Every report is addressed to the `agent/<registry id>` record ({@link recordId}) and carries the
+ * session name beside the current status, so both stay visible wherever a client shows the record
+ * (Chompy's board cards, Rex tabs, a phone watcher composing buzzes):
+ *
+ * - `title` is the session name as-is (the concise `+<project tag> · <title>` identity), except on a
+ *   blocked record, where it is the dialog's question — clients that prefer a record's title lead
+ *   with what the agent is asking, which renders best.
+ * - `msg` is the current status: the LLM-generated activity line ({@link setStatusLine}, falling
+ *   back to the session name) for working, done, and idle records, the first line of errors for
+ *   error records, `Compacting context` while compacting, and — on a blocked record — the session
+ *   name beside the question's context (question and dialog details), so the question and identity
+ *   survive even where only `msg` is shown.
  */
 export class ProgramStatusReporter {
 	private readonly getTerminal: () => Terminal;
@@ -48,6 +63,8 @@ export class ProgramStatusReporter {
 	private restingStatus: ProgramStatus = { state: "idle" };
 	/** Open dialogs by source, in the order they opened. The most recent one is reported. */
 	private readonly blocked = new Map<string, BlockedStatus>();
+	/** The LLM-generated activity line reported as `msg` outside error and blocked records. */
+	private statusLine: string | undefined;
 	private lastReport: string | undefined;
 
 	constructor(
@@ -96,7 +113,7 @@ export class ProgramStatusReporter {
 				this.restingStatus = event.aborted ? { state: "idle" } : this.runResult;
 				break;
 			case "session_info_changed":
-				// The session name is part of working and done reports.
+				// The session name is every record's `title` (and its `msg` fallback).
 				break;
 			default:
 				return;
@@ -111,12 +128,19 @@ export class ProgramStatusReporter {
 		this.report();
 	}
 
+	/** Replace the reported activity line (`msg` of working, done, and idle records). */
+	setStatusLine(line: string | undefined): void {
+		this.statusLine = line;
+		this.report();
+	}
+
 	/** Forget the previous session's run, for example after switching sessions. */
 	reset(): void {
 		this.runActive = false;
 		this.compacting = false;
 		this.runResult = { state: "done" };
 		this.restingStatus = { state: "idle" };
+		this.statusLine = undefined;
 		this.report();
 	}
 
@@ -131,12 +155,19 @@ export class ProgramStatusReporter {
 	}
 
 	private currentStatus(): ProgramStatus {
+		const name = this.getSessionName();
 		const blocked = [...this.blocked.values()].at(-1);
-		// The question leads the record: its `title` is what a client shows where a label belongs.
-		if (blocked) return { state: "blocked", ...blocked, title: blocked.message };
-		if (this.compacting) return { state: "working", message: "Compacting context" };
+		// The question leads a blocked record: `title` is what a client shows where a label belongs.
+		// Its message then carries the session name beside the question's context, so the record keeps
+		// the concise identity and the question even where only `msg` is shown.
+		if (blocked) {
+			const message = [name, blocked.message, blocked.details].filter(Boolean).join(" · ");
+			return { state: "blocked", kind: blocked.kind, title: blocked.message, message };
+		}
+		if (this.compacting) return { state: "working", title: name, message: "Compacting context" };
 		const status = this.runActive ? { state: "working" as const } : this.restingStatus;
-		if (status.state === "working" || status.state === "done") return { ...status, message: this.getSessionName() };
-		return status;
+		// An error record reports the error; the other states report what the agent is doing.
+		if (status.state === "error") return { ...status, title: name };
+		return { ...status, title: name, message: this.statusLine ?? name };
 	}
 }

@@ -52,16 +52,16 @@ describe("ProgramStatusReporter", () => {
 	it("reports idle, working during a run, and done once it settles", () => {
 		const { reporter, reports, send, last } = setup("Fix login");
 		reporter.report();
-		expect(reports.at(-1)).toEqual({ state: "idle", app: "pi" });
+		expect(reports.at(-1)).toEqual({ state: "idle", app: "pi", title: "Fix login", message: "Fix login" });
 
 		send({ type: "agent_start" });
-		expect(last()).toEqual({ state: "working", message: "Fix login" });
+		expect(last()).toEqual({ state: "working", title: "Fix login", message: "Fix login" });
 
 		send(assistantEnd("toolUse"), assistantEnd("stop"));
-		expect(last()).toEqual({ state: "working", message: "Fix login" });
+		expect(last()).toEqual({ state: "working", title: "Fix login", message: "Fix login" });
 
 		send(settled);
-		expect(last()).toEqual({ state: "done", message: "Fix login" });
+		expect(last()).toEqual({ state: "done", title: "Fix login", message: "Fix login" });
 		expect(JSON.stringify(reports)).not.toContain("secret assistant output");
 	});
 
@@ -105,17 +105,17 @@ describe("ProgramStatusReporter", () => {
 	it("reports compaction inside a run and the result of a manual compaction", () => {
 		const { send, last } = setup("Session");
 		send({ type: "agent_start" }, { type: "compaction_start", reason: "threshold" });
-		expect(last()).toEqual({ state: "working", message: "Compacting context" });
+		expect(last()).toEqual({ state: "working", title: "Session", message: "Compacting context" });
 		send(compactionEnd("threshold"));
-		expect(last()).toEqual({ state: "working", message: "Session" });
+		expect(last()).toEqual({ state: "working", title: "Session", message: "Session" });
 		send(assistantEnd("stop"), settled);
 
 		send({ type: "compaction_start", reason: "manual" }, compactionEnd("manual"));
-		expect(last()).toEqual({ state: "done", message: "Session" });
+		expect(last()).toEqual({ state: "done", title: "Session", message: "Session" });
 		send({ type: "compaction_start", reason: "manual" }, compactionEnd("manual", { errorMessage: "No model" }));
-		expect(last()).toEqual({ state: "error", message: "No model" });
+		expect(last()).toEqual({ state: "error", title: "Session", message: "No model" });
 		send({ type: "compaction_start", reason: "manual" }, compactionEnd("manual", { aborted: true }));
-		expect(last()).toEqual({ state: "idle" });
+		expect(last()).toEqual({ state: "idle", title: "Session", message: "Session" });
 	});
 
 	it("reports the most recent open dialog and the underlying state once all close", () => {
@@ -151,7 +151,7 @@ describe("ProgramStatusReporter", () => {
 
 		session.name = "New";
 		send({ type: "session_info_changed", name: "New" });
-		expect(last()).toEqual({ state: "working", message: "New" });
+		expect(last()).toEqual({ state: "working", title: "New", message: "New" });
 	});
 
 	it("returns to idle when the session is replaced", () => {
@@ -170,6 +170,7 @@ describe("ProgramStatusReporter record id", () => {
 		send({ type: "agent_start" });
 		expect(last()).toEqual({
 			state: "working",
+			title: "Fix login",
 			message: "Fix login",
 			id: "agent/01a25c89c60e7a5bbfda0c064ba4e565",
 		});
@@ -199,8 +200,53 @@ describe("ProgramStatusReporter blocked title", () => {
 			state: "blocked",
 			kind: "question",
 			title: "Deploy wayfinder map to prod?",
-			message: "Deploy wayfinder map to prod?",
+			message: "Deploy wayfinder map to prod? · /Users/manu/dev/nix/config",
 			id: "agent/abc123",
 		});
+	});
+
+	it("keeps the session name beside the question context in the message", () => {
+		const { reporter, last } = setup("+nix/config · wayfind");
+		reporter.setBlocked(
+			"dialog",
+			dialogBlockedStatus("question", "Deploy wayfinder map to prod?\n/Users/manu/dev/nix/config"),
+		);
+		expect(last()).toEqual({
+			state: "blocked",
+			kind: "question",
+			title: "Deploy wayfinder map to prod?",
+			message: "+nix/config · wayfind · Deploy wayfinder map to prod? · /Users/manu/dev/nix/config",
+		});
+	});
+});
+
+// The LLM-generated activity line (`msg`) beside the session name (`title`), so a consumer
+// shows both what the agent is and what it is doing (wayfind 2026-12-10).
+describe("ProgramStatusReporter activity line", () => {
+	it("reports the generated line as the message of working, done, and idle records", () => {
+		const { reporter, send, last } = setup("Fix login");
+		reporter.setStatusLine("refactoring the resolver");
+		send({ type: "agent_start" });
+		expect(last()).toEqual({ state: "working", title: "Fix login", message: "refactoring the resolver" });
+		send(assistantEnd("stop"), settled);
+		expect(last()).toEqual({ state: "done", title: "Fix login", message: "refactoring the resolver" });
+	});
+
+	it("falls back to the plain task name when no line is known", () => {
+		const { reporter, send, last } = setup("Fix login");
+		send({ type: "agent_start" });
+		expect(last()).toEqual({ state: "working", title: "Fix login", message: "Fix login" });
+		reporter.setStatusLine("waiting on a build");
+		expect(last()).toEqual({ state: "working", title: "Fix login", message: "waiting on a build" });
+		// A replaced session starts without one again.
+		reporter.reset();
+		expect(last()).toEqual({ state: "idle", title: "Fix login", message: "Fix login" });
+	});
+
+	it("reports an error line as the message with the session name as title", () => {
+		const { reporter, send, last } = setup("Fix login");
+		reporter.setStatusLine("refactoring the resolver");
+		send({ type: "agent_start" }, assistantEnd("error", "Invalid API key\n{details}"), settled);
+		expect(last()).toEqual({ state: "error", title: "Fix login", message: "Invalid API key" });
 	});
 });
