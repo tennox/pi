@@ -94,7 +94,9 @@ describe("sleeping tasks", () => {
 			now: () => clock,
 			onWake: (wake) => wakes.push(wake),
 		});
-		const graph = await harness.taskGraph(context);
+		const graph = await harness.watchTaskGraph(context);
+		// A started watch keeps its value current.
+		graph.start(async () => {});
 		const id = await startNap(harness, Nap);
 		harness.resume();
 		await eventually(async () => (await stateOf(harness, id))?.status === "sleeping");
@@ -133,7 +135,7 @@ describe("sleeping tasks", () => {
 		for (let index = 1; index < wakes.length; index++) expect(wakes[index]).not.toEqual(wakes[index - 1]);
 		expect(wakes).toContainEqual({ active: true });
 		expect(wakes).toContainEqual({ active: false, at: 2_000 });
-		graph.dispose();
+		await graph.stop();
 		await harness.close(context);
 	});
 
@@ -280,10 +282,19 @@ describe("sleeping tasks", () => {
 
 	it("arms a foreground timer the host declines with setTimeout, reporting it once", async () => {
 		const Nap = napTask(10);
-		const { harness, reports } = await openTasks(new MemoryStorage(), [Nap], { setTimer: () => undefined });
+		// The harness's clock stands still until a timer was armed: a nap is due 10 ms after its start on it, so it waits
+		// for a timer however late a loaded machine resumes it (ERNDL-1412: on the real clock both naps were due before
+		// they were scheduled, armed nothing and reported nothing).
+		let clock = 1_000;
+		const { harness, reports } = await openTasks(new MemoryStorage(), [Nap], {
+			setTimer: () => undefined,
+			now: () => clock,
+		});
 		const first = await startNap(harness, Nap);
 		const second = await startNap(harness, Nap);
 		harness.resume();
+		await eventually(() => reports.length > 0);
+		clock = 2_000;
 		expect((await harness.waitForTask(first, context)).state.outcome.status).toBe("completed");
 		expect((await harness.waitForTask(second, context)).state.outcome.status).toBe("completed");
 		expect(reports.map((error) => (error as Error).message)).toEqual([

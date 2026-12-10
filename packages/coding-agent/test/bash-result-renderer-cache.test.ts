@@ -16,10 +16,11 @@
  * `options.expanded` (the Ctrl+O collapse/expand action) still produces the correct output.
  */
 import assert from "node:assert";
-import type { Component } from "@earendil-works/pi-tui";
+import type { Container } from "@earendil-works/pi-tui";
 import { beforeAll, describe, it } from "vitest";
 import type { ToolRenderContext, ToolRenderResultOptions } from "../src/core/extensions/types.ts";
 import { createShellRenderers } from "../src/core/tools/renderers/bash.ts";
+import { VisualLinePreview } from "../src/modes/interactive/components/visual-truncate.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 
 function makeContext(overrides: Partial<ToolRenderContext> = {}): ToolRenderContext {
@@ -39,6 +40,9 @@ function makeContext(overrides: Partial<ToolRenderContext> = {}): ToolRenderCont
 		showImages: false,
 		isError: false,
 		...overrides,
+		// Required by KeybindingHints; the shell renderers import hint helpers directly.
+		keyText: overrides.keyText ?? ((keybinding) => String(keybinding)),
+		keyHint: overrides.keyHint ?? ((_keybinding, description) => description),
 	};
 }
 
@@ -62,14 +66,14 @@ describe("bash result renderer collapsed-preview cache", () => {
 		width: number,
 		context: ToolRenderContext,
 		isPartial = false,
-	): { component: Component; lines: string[] } {
+	): { component: Container; lines: readonly string[] } {
 		const renderers = createShellRenderers("$");
 		const component = renderers.renderResult!(
 			makeResult(longOutput) as any,
 			makeOptions({ isPartial }),
 			{} as any,
 			context,
-		);
+		) as Container;
 		return { component, lines: component.render(width) };
 	}
 
@@ -110,10 +114,19 @@ describe("bash result renderer collapsed-preview cache", () => {
 		const context = makeContext();
 		const { component, lines: before } = renderCollapsed(80, context);
 
-		component.invalidate();
-		const after = component.render(80);
+		// The Container may legitimately hand back its previous lines when the
+		// recomputed content is deep-equal (upstream O(viewport) rendering), so the
+		// observable contract sits one level down: invalidate() must drop the
+		// preview's assembled-array cache, which embeds theme.fg()/keyHint() output.
+		const preview = component.children.find((child) => child instanceof VisualLinePreview);
+		assert.ok(preview, "expected a VisualLinePreview child in the collapsed renderer");
+		const cachedRef = preview.render(80);
 
-		assert.notStrictEqual(before, after, "expected a new array reference after invalidate()");
+		component.invalidate();
+		const freshRef = preview.render(80);
+		assert.notStrictEqual(freshRef, cachedRef, "invalidate() must drop the preview's cache");
+
+		const after = component.render(80);
 		assert.deepStrictEqual(before, after, "content should be identical since nothing else changed");
 	});
 

@@ -95,7 +95,7 @@ export async function copyToClipboard(text: string, target: ClipboardTarget = "c
 	const p = platform();
 	const env = process.env;
 	// Only Linux has a PRIMARY selection; WSL routes its clipboard to Windows.
-	const primary = target === "primary" && p === "linux" && !isWSL(env);
+	const primary = target === "primary" && p === "linux" && !isWSL(p, env);
 	const osc52Selection = primary ? "p" : "c";
 	let copied = false;
 	// Direct writes precede OSC 52 so the terminal cannot race the native writer.
@@ -117,7 +117,7 @@ export async function copyToClipboard(text: string, target: ClipboardTarget = "c
 		else if (p === "win32") commands.push(["clip", []]);
 		else {
 			if (env.TERMUX_VERSION) commands.push(["termux-clipboard-set", []]);
-			if (env.WAYLAND_DISPLAY) commands.push(["wl-copy", primary ? ["--primary"] : []]);
+			if (env.WAYLAND_DISPLAY) commands.push(["wl-copy", [...(primary ? ["--primary"] : []), "-t", "text/plain"]]);
 			if (env.DISPLAY) {
 				commands.push(
 					["xclip", ["-selection", primary ? "primary" : "clipboard"]],
@@ -133,7 +133,7 @@ export async function copyToClipboard(text: string, target: ClipboardTarget = "c
 		}
 	}
 	let osc52Emitted = false;
-	if (!copied && p === "linux" && isWSL(env)) {
+	if (!copied && isWSL(p, env)) {
 		// Windows Terminal supports OSC 52; prefer it over the slower PowerShell round trip.
 		if (env.WT_SESSION) osc52Emitted = emitOsc52(text, osc52Selection);
 		copied = osc52Emitted || (await copyViaWindowsClipboard(text));
