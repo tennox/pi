@@ -1,4 +1,4 @@
-import type { ProgramStatus, Terminal } from "@earendil-works/pi-tui";
+import { type ProgramStatus, programStatusId, type Terminal } from "@earendil-works/pi-tui";
 import { APP_NAME } from "../../config.ts";
 import type { AgentSessionEvent } from "../../core/agent-session.ts";
 
@@ -14,14 +14,32 @@ function firstLine(text: string | undefined): string {
 }
 
 /**
+ * The record every report addresses: `agent/<registry id>`, so a consumer that resolves agents by
+ * their `+agent/registry` id (Robbi's agent rows, a Rex board) can find this pane's live record
+ * without knowing where the pane is. The dashes of a session UUID are stripped so the token fits
+ * the spec's 32-byte id segment; a registry id outside the grammar falls back to the root record
+ * (no id), which keeps the state visible even though it is no longer addressable.
+ */
+function recordId(registryId: string | undefined): string | undefined {
+	if (!registryId) return undefined;
+	return programStatusId(`agent/${registryId.replaceAll("-", "")}`);
+}
+
+/**
  * Reports interactive-mode state to the terminal (OSC 7501): `working` during agent runs and
  * compaction, `blocked` while a dialog waits for the user, then `done`, `error`, or `idle` once the run
  * settles. Messages are limited to the session name, dialog titles, and the first line of errors; prompts
  * and assistant output are never reported.
+ *
+ * Every report is addressed to the `agent/<registry id>` record ({@link recordId}), and a blocked
+ * report carries the dialog's question as its `title`, so clients that prefer a record's title
+ * (Chompy's board cards, Rex tabs) lead with what the agent is asking rather than with the
+ * terminal's own title.
  */
 export class ProgramStatusReporter {
 	private readonly getTerminal: () => Terminal;
 	private readonly getSessionName: () => string | undefined;
+	private readonly getRegistryId: () => string | undefined;
 	private runActive = false;
 	private compacting = false;
 	/** Outcome of the current run, reported once it settles. */
@@ -32,9 +50,14 @@ export class ProgramStatusReporter {
 	private readonly blocked = new Map<string, BlockedStatus>();
 	private lastReport: string | undefined;
 
-	constructor(getTerminal: () => Terminal, getSessionName: () => string | undefined) {
+	constructor(
+		getTerminal: () => Terminal,
+		getSessionName: () => string | undefined,
+		getRegistryId: () => string | undefined = () => undefined,
+	) {
 		this.getTerminal = getTerminal;
 		this.getSessionName = getSessionName;
+		this.getRegistryId = getRegistryId;
 	}
 
 	handleEvent(event: AgentSessionEvent): void {
@@ -99,6 +122,8 @@ export class ProgramStatusReporter {
 
 	report(): void {
 		const status: ProgramStatus = { ...this.currentStatus(), app: APP_NAME };
+		const id = recordId(this.getRegistryId());
+		if (id !== undefined) status.id = id;
 		const key = JSON.stringify(status);
 		if (key === this.lastReport) return;
 		this.lastReport = key;
@@ -107,7 +132,8 @@ export class ProgramStatusReporter {
 
 	private currentStatus(): ProgramStatus {
 		const blocked = [...this.blocked.values()].at(-1);
-		if (blocked) return { state: "blocked", ...blocked };
+		// The question leads the record: its `title` is what a client shows where a label belongs.
+		if (blocked) return { state: "blocked", ...blocked, title: blocked.message };
 		if (this.compacting) return { state: "working", message: "Compacting context" };
 		const status = this.runActive ? { state: "working" as const } : this.restingStatus;
 		if (status.state === "working" || status.state === "done") return { ...status, message: this.getSessionName() };

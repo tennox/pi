@@ -682,6 +682,9 @@ export class InteractiveMode {
 	private readonly programStatus = new ProgramStatusReporter(
 		() => this.ui.terminal,
 		() => this.sessionManager.getSessionName(),
+		// The `+agent/registry` id of this session (its `agentRun/id`): the status record is addressed
+		// `agent/<id>`, so a consumer that resolves agents by registry id finds this pane's record.
+		() => this.sessionManager.getSessionId(),
 	);
 
 	/** Reports how to resume the session to terminals that support OSC 7577. Undefined without a token. */

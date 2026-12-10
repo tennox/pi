@@ -2,15 +2,16 @@ import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type { ProgramStatus, Terminal } from "@earendil-works/pi-tui";
 import { describe, expect, it } from "vitest";
 import type { AgentSessionEvent } from "../src/core/agent-session.ts";
-import { ProgramStatusReporter } from "../src/modes/interactive/program-status-reporter.ts";
+import { dialogBlockedStatus, ProgramStatusReporter } from "../src/modes/interactive/program-status-reporter.ts";
 
-function setup(sessionName?: string) {
+function setup(sessionName?: string, registryId?: string) {
 	const reports: ProgramStatus[] = [];
 	const terminal = { setProgramStatus: (status: ProgramStatus) => reports.push(status) } as unknown as Terminal;
 	const session = { name: sessionName };
 	const reporter = new ProgramStatusReporter(
 		() => terminal,
 		() => session.name,
+		() => registryId,
 	);
 	const send = (...events: AgentSessionEvent[]) => {
 		for (const event of events) reporter.handleEvent(event);
@@ -122,16 +123,22 @@ describe("ProgramStatusReporter", () => {
 		send({ type: "agent_start" });
 		reporter.setBlocked("extension-selector", { kind: "permission", message: "Allow bash?" });
 		reporter.setBlocked("login", { kind: "auth", message: "Log in to Anthropic" });
-		expect(last()).toEqual({ state: "blocked", kind: "auth", message: "Log in to Anthropic" });
+		// The question leads the record: `title` is what a client shows where a label belongs.
+		expect(last()).toEqual({
+			state: "blocked",
+			kind: "auth",
+			message: "Log in to Anthropic",
+			title: "Log in to Anthropic",
+		});
 
 		// The run settles while the selector is still open.
 		reporter.setBlocked("login", undefined);
 		send(assistantEnd("stop"), settled);
-		expect(last()).toEqual({ state: "blocked", kind: "permission", message: "Allow bash?" });
+		expect(last()).toEqual({ state: "blocked", kind: "permission", message: "Allow bash?", title: "Allow bash?" });
 
 		// Reopening a source replaces its dialog instead of stacking a second one.
 		reporter.setBlocked("extension-selector", { kind: "question", message: "Pick one" });
-		expect(last()).toEqual({ state: "blocked", kind: "question", message: "Pick one" });
+		expect(last()).toEqual({ state: "blocked", kind: "question", message: "Pick one", title: "Pick one" });
 		reporter.setBlocked("extension-selector", undefined);
 		expect(last()).toEqual({ state: "done" });
 	});
@@ -152,5 +159,48 @@ describe("ProgramStatusReporter", () => {
 		send({ type: "agent_start" }, assistantEnd("stop"), settled);
 		reporter.reset();
 		expect(last()).toEqual({ state: "idle" });
+	});
+});
+
+// The record every report addresses, so a consumer that resolves agents by their
+// `+agent/registry` id finds this pane's live record (wayfind 2026-12-10).
+describe("ProgramStatusReporter record id", () => {
+	it("addresses the agent/<registry id> record, dashes stripped to fit the id segment", () => {
+		const { send, last } = setup("Fix login", "01a25c89-c60e-7a5b-bfda-0c064ba4e565");
+		send({ type: "agent_start" });
+		expect(last()).toEqual({
+			state: "working",
+			message: "Fix login",
+			id: "agent/01a25c89c60e7a5bbfda0c064ba4e565",
+		});
+	});
+
+	it("keeps the id across a settle, on the done record", () => {
+		const { send, last } = setup(undefined, "abc123");
+		send({ type: "agent_start" }, assistantEnd("stop"), settled);
+		expect(last()).toEqual({ state: "done", id: "agent/abc123" });
+	});
+
+	it("reports the root record when no registry id is known", () => {
+		const { send, last } = setup();
+		send({ type: "agent_start" });
+		expect(last()).toEqual({ state: "working" });
+	});
+});
+
+describe("ProgramStatusReporter blocked title", () => {
+	it("leads the record with the question the dialog asks, first line only", () => {
+		const { reporter, last } = setup(undefined, "abc123");
+		reporter.setBlocked(
+			"dialog",
+			dialogBlockedStatus("question", "Deploy wayfinder map to prod?\n/Users/manu/dev/nix/config"),
+		);
+		expect(last()).toEqual({
+			state: "blocked",
+			kind: "question",
+			title: "Deploy wayfinder map to prod?",
+			message: "Deploy wayfinder map to prod?",
+			id: "agent/abc123",
+		});
 	});
 });

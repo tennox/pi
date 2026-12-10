@@ -122,7 +122,7 @@ export {
 	takeProgramResumeToken,
 } from "./program-resume.ts";
 // Program status reporting (OSC 7501)
-export { formatProgramStatus, type ProgramStatus } from "./program-status.ts";
+export { formatProgramStatus, type ProgramStatus, programStatusId } from "./program-status.ts";
 // Input buffering for batch splitting
 export { StdinBuffer, type StdinBufferEventMap, type StdinBufferOptions } from "./stdin-buffer.ts";
 // Terminal interface and implementations
