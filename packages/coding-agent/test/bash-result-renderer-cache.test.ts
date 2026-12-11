@@ -14,6 +14,10 @@
  * repeated renders, (2) a width change forces recomputation with correct truncation, (3)
  * `invalidate()` (the theme/keybinding-change signal) forces recomputation, and (4) toggling
  * `options.expanded` (the Ctrl+O collapse/expand action) still produces the correct output.
+ *
+ * The cache also has direct guards on `VisualLinePreview` itself: the Container-level identity in
+ * (1) holds even without the cache, because `renderChildLines` deep-reuses content-equal lines,
+ * so the direct guards assert stable identity and single-run hint assembly below that reuse layer.
  */
 import assert from "node:assert";
 import type { Container } from "@earendil-works/pi-tui";
@@ -122,12 +126,47 @@ describe("bash result renderer collapsed-preview cache", () => {
 		assert.ok(preview, "expected a VisualLinePreview child in the collapsed renderer");
 		const cachedRef = preview.render(80);
 
+		// The Container-level contract passes even with no cache (renderChildLines deep-reuses
+		// content-equal lines), so pin the cache itself: a repeat render at the same width must
+		// hand back the identical array. This fails if the assembled-array cache is removed.
+		assert.strictEqual(preview.render(80), cachedRef, "repeat render at the same width must return the cached array");
+
 		component.invalidate();
 		const freshRef = preview.render(80);
 		assert.notStrictEqual(freshRef, cachedRef, "invalidate() must drop the preview's cache");
 
 		const after = component.render(80);
 		assert.deepStrictEqual(before, after, "content should be identical since nothing else changed");
+	});
+
+	it("memoizes the assembled preview array per width (VisualLinePreview itself)", () => {
+		// Bypasses the Container line-reuse layer entirely: asserts the cache at its source, by
+		// reference identity and by counting the hint assembly that the cache is supposed to skip.
+		let hintCalls = 0;
+		const preview = new VisualLinePreview({
+			text: longOutput,
+			maxVisualLines: 5,
+			keep: "end",
+			formatHint: (hidden) => {
+				hintCalls += 1;
+				return `... ${hidden} earlier lines`;
+			},
+		});
+
+		const first = preview.render(80);
+		const repeat = preview.render(80);
+		assert.strictEqual(repeat, first, "same width must return the identical cached array");
+		assert.strictEqual(hintCalls, 1, "assembly must run once for two renders at the same width");
+
+		const narrow = preview.render(40);
+		assert.notStrictEqual(narrow, first, "a width change must reassemble");
+		assert.strictEqual(hintCalls, 2, "a width change must run assembly again");
+
+		preview.invalidate();
+		const fresh = preview.render(40);
+		assert.notStrictEqual(fresh, narrow, "invalidate() must drop the cached array");
+		assert.strictEqual(hintCalls, 3, "assembly must run again after invalidate()");
+		assert.deepStrictEqual(fresh, narrow, "reassembly must reproduce the same content");
 	});
 
 	it("switches between collapsed preview and full expanded output (Ctrl+O)", () => {
