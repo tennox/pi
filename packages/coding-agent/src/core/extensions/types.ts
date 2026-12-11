@@ -231,6 +231,21 @@ export interface ExtensionUIContext {
 	/** Set the terminal window/tab title. */
 	setTitle(title: string): void;
 
+	/**
+	 * Report pi as blocked on user input (OSC 7501 program status), or clear the report with `undefined`.
+	 *
+	 * Precision rule: `blocked` means the session CANNOT CONTINUE WITHOUT THE USER — an open question, an
+	 * approval, or a credential the model is waiting on. It does NOT mean "a dialog or picker is on screen":
+	 * a navigation picker the user merely browsed to is not a blockage and must not use this (the
+	 * false-alarm complaint of upstream issue earendil-works/pi#12292).
+	 *
+	 * All extensions share one source key, so the most recently set status wins and `undefined` clears only
+	 * this source — open dialogs and login prompts are unaffected. The status persists after the run settles
+	 * (a question left at the prompt keeps reporting blocked) and is cleared on the next run start, on session
+	 * switch, and on `/reload`, besides an explicit clear here.
+	 */
+	setProgramStatus(status: { kind: NonNullable<ProgramStatus["kind"]>; message: string } | undefined): void;
+
 	/** Show a custom component with keyboard focus. */
 	custom<T>(
 		factory: (

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `ctx.ui.setProgramStatus()` reports blocked program status (OSC 7501) from an extension: pass `{ kind: "question" | "permission" | "auth", message }` while the session cannot continue without the user (an open question, an approval, or a credential the model waits on), `undefined` to clear. The status persists after the run settles and is cleared on the next run start, on session switch, and on `/reload`; all extensions share one source, so the most recently set status wins
+
 ### Fixed
 
 - User-entered `!` / `!!` commands and RPC `bash` requests now receive the `PI_*` session environment (`PI_SESSION_ID`, `PI_SESSION_FILE`, `PI_PROVIDER`, `PI_MODEL`, `PI_REASONING_LEVEL`) that the `bash` tool already exposes, so identity-dependent tooling works from an interactive shell command.

@@ -10,6 +10,13 @@ export type BlockedStatus = {
 	details?: string;
 };
 
+/**
+ * The single blocked-status source behind `ctx.ui.setProgramStatus()`: one key shared by every extension, so
+ * the most recently set status wins. Unlike the dialog sources, it has a lifecycle of its own — the reporter
+ * drops it on `agent_start` and in `reset()`, and interactive mode drops it in `resetExtensionUI()`.
+ */
+export const EXTENSION_BLOCKED_SOURCE = "extension";
+
 /** Blocked status for a dialog. Its first line is the question; later lines hold details such as paths. */
 export function dialogBlockedStatus(kind: BlockedStatus["kind"], title: string): BlockedStatus {
 	const [question = "", ...rest] = title.split(/\r?\n/);
@@ -82,6 +89,9 @@ export class ProgramStatusReporter {
 			case "agent_start":
 				this.runActive = true;
 				this.runResult = { state: "done" };
+				// The user's answer starts the run, so an extension's standing question no longer applies.
+				// Dialog sources clear themselves when their dialog closes; only the extension source is dropped here.
+				this.blocked.delete(EXTENSION_BLOCKED_SOURCE);
 				break;
 			case "message_end":
 				// The latest response decides the outcome, so a retried error is replaced by its successful retry.
@@ -141,6 +151,8 @@ export class ProgramStatusReporter {
 		this.runResult = { state: "done" };
 		this.restingStatus = { state: "idle" };
 		this.statusLine = undefined;
+		// The next session's extensions get a fresh context and cannot clear the old one's standing status.
+		this.blocked.delete(EXTENSION_BLOCKED_SOURCE);
 		this.report();
 	}
 

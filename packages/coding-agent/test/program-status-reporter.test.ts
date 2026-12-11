@@ -2,7 +2,11 @@ import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type { ProgramStatus, Terminal } from "@earendil-works/pi-tui";
 import { describe, expect, it } from "vitest";
 import type { AgentSessionEvent } from "../src/core/agent-session.ts";
-import { dialogBlockedStatus, ProgramStatusReporter } from "../src/modes/interactive/program-status-reporter.ts";
+import {
+	dialogBlockedStatus,
+	EXTENSION_BLOCKED_SOURCE,
+	ProgramStatusReporter,
+} from "../src/modes/interactive/program-status-reporter.ts";
 
 function setup(sessionName?: string, registryId?: string) {
 	const reports: ProgramStatus[] = [];
@@ -159,6 +163,96 @@ describe("ProgramStatusReporter", () => {
 		send({ type: "agent_start" }, assistantEnd("stop"), settled);
 		reporter.reset();
 		expect(last()).toEqual({ state: "idle" });
+	});
+});
+
+// ctx.ui.setProgramStatus() lifecycle: one shared "extension" source that survives a settle,
+// then clears itself so a stale question never lights the board again (design: osc7501 proposal, option A).
+describe("ProgramStatusReporter extension program status", () => {
+	it("reports the extension's status and returns to the prior state when it is cleared", () => {
+		const { reporter, last } = setup("Fix login");
+		reporter.setBlocked(EXTENSION_BLOCKED_SOURCE, { kind: "question", message: "Approve deploy?" });
+		expect(last()).toEqual({
+			state: "blocked",
+			kind: "question",
+			title: "Approve deploy?",
+			message: "Fix login · Approve deploy?",
+		});
+
+		reporter.setBlocked(EXTENSION_BLOCKED_SOURCE, undefined);
+		expect(last()).toEqual({ state: "idle", title: "Fix login", message: "Fix login" });
+	});
+
+	it("persists across agent_settled and clears on the next agent_start", () => {
+		const { reporter, send, last } = setup("Fix login");
+		send({ type: "agent_start" });
+		reporter.setBlocked(EXTENSION_BLOCKED_SOURCE, { kind: "question", message: "Approve deploy?" });
+		send(assistantEnd("stop"), settled);
+		expect(last()).toEqual({
+			state: "blocked",
+			kind: "question",
+			title: "Approve deploy?",
+			message: "Fix login · Approve deploy?",
+		});
+
+		// The user answered: the run resumes and the standing question no longer applies.
+		send({ type: "agent_start" });
+		expect(last()).toEqual({ state: "working", title: "Fix login", message: "Fix login" });
+	});
+
+	it("clears the extension's status when the session is replaced", () => {
+		const { reporter, send, last } = setup();
+		send({ type: "agent_start" }, assistantEnd("stop"), settled);
+		reporter.setBlocked(EXTENSION_BLOCKED_SOURCE, { kind: "permission", message: "Allow bash?" });
+		expect(last()).toEqual({ state: "blocked", kind: "permission", title: "Allow bash?", message: "Allow bash?" });
+
+		reporter.reset();
+		expect(last()).toEqual({ state: "idle" });
+	});
+
+	it("shares recency with dialog sources: most recent wins, each clears only its own", () => {
+		const { reporter, last } = setup();
+		reporter.setBlocked("extension-dialog", { kind: "question", message: "Pick a target?" });
+		reporter.setBlocked(EXTENSION_BLOCKED_SOURCE, { kind: "permission", message: "Approve deploy?" });
+		expect(last()).toEqual({
+			state: "blocked",
+			kind: "permission",
+			title: "Approve deploy?",
+			message: "Approve deploy?",
+		});
+
+		// Clearing the extension source falls back to the dialog that is still open.
+		reporter.setBlocked(EXTENSION_BLOCKED_SOURCE, undefined);
+		expect(last()).toEqual({
+			state: "blocked",
+			kind: "question",
+			title: "Pick a target?",
+			message: "Pick a target?",
+		});
+
+		// The dialog's own clear does not touch the extension source.
+		reporter.setBlocked(EXTENSION_BLOCKED_SOURCE, { kind: "auth", message: "Log in to Anthropic" });
+		reporter.setBlocked("extension-dialog", undefined);
+		expect(last()).toEqual({
+			state: "blocked",
+			kind: "auth",
+			title: "Log in to Anthropic",
+			message: "Log in to Anthropic",
+		});
+	});
+
+	it("clears only the extension source on agent_start, keeping an open dialog blocked", () => {
+		const { reporter, send, last } = setup();
+		reporter.setBlocked("extension-dialog", { kind: "question", message: "Pick a target?" });
+		reporter.setBlocked(EXTENSION_BLOCKED_SOURCE, { kind: "permission", message: "Approve deploy?" });
+
+		send({ type: "agent_start" });
+		expect(last()).toEqual({
+			state: "blocked",
+			kind: "question",
+			title: "Pick a target?",
+			message: "Pick a target?",
+		});
 	});
 });
 

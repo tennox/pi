@@ -185,6 +185,10 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			// Working message not supported in RPC mode - requires TUI loader access
 		},
 
+		setProgramStatus(): void {
+			// No program status (OSC 7501) event in RPC mode yet - no-op
+		},
+
 		setWorkingVisible(_visible: boolean): void {
 			// Working visibility not supported in RPC mode - requires TUI loader access
 		},

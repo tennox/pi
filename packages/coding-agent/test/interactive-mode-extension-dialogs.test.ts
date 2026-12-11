@@ -1,5 +1,6 @@
 import { type Component, Container, Text } from "@earendil-works/pi-tui";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import type { ExtensionUIContext } from "../src/core/extensions/index.ts";
 import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 
@@ -40,6 +41,7 @@ type DialogMethods = {
 		factory: ((tui: unknown, theme: unknown, keybindings: unknown) => Component) | undefined,
 	): void;
 	resetExtensionUI(): void;
+	createExtensionUIContext(): ExtensionUIContext;
 };
 
 function createContext(): DialogContext & DialogMethods {
@@ -342,5 +344,80 @@ describe("InteractiveMode extension dialogs", () => {
 		await expect(confirmed).resolves.toBe(true);
 		expect(context.focused).toBe(customEditor);
 		expect(context.editorContainer.children).toEqual([customEditor]);
+	});
+});
+
+// ctx.ui.setProgramStatus(): the wiring of the shared "extension" blocked source
+// (design: osc7501 proposal, option A). Lifecycle of that source: reporter tests.
+describe("InteractiveMode setProgramStatus wiring", () => {
+	beforeAll(() => initTheme("dark"));
+
+	it("sets and clears the shared extension program status source", () => {
+		const context = createContext();
+		const ui = context.createExtensionUIContext();
+
+		ui.setProgramStatus({ kind: "permission", message: "Approve deploy?" });
+		expect(context.programStatus.setBlocked).toHaveBeenLastCalledWith("extension", {
+			kind: "permission",
+			message: "Approve deploy?",
+		});
+
+		ui.setProgramStatus(undefined);
+		expect(context.programStatus.setBlocked).toHaveBeenLastCalledWith("extension", undefined);
+	});
+
+	it("writes its own source beside an open extension dialog", async () => {
+		const context = createContext();
+		const ui = context.createExtensionUIContext();
+		const confirmed = context.showExtensionConfirm("Deploy?", "deploy dialog");
+		expect(context.programStatus.setBlocked).toHaveBeenLastCalledWith("extension-dialog", {
+			kind: "permission",
+			message: "Deploy?",
+			details: "deploy dialog",
+		});
+
+		// The extension status is a later write on its own source: recency decides which one is reported.
+		ui.setProgramStatus({ kind: "question", message: "Approve?" });
+		expect(context.programStatus.setBlocked).toHaveBeenLastCalledWith("extension", {
+			kind: "question",
+			message: "Approve?",
+		});
+
+		// Clearing the extension source never clears the dialog source.
+		ui.setProgramStatus(undefined);
+		expect(context.programStatus.setBlocked).toHaveBeenLastCalledWith("extension", undefined);
+		expect(context.programStatus.setBlocked).toHaveBeenCalledWith("extension-dialog", {
+			kind: "permission",
+			message: "Deploy?",
+			details: "deploy dialog",
+		});
+
+		context.focused?.handleInput?.("\r");
+		await expect(confirmed).resolves.toBe(true);
+	});
+
+	// Regression for the extension program status lifecycle: /reload and session switches replace
+	// every extension without letting it call setProgramStatus(undefined) (stale ctx).
+	it("clears the extension program status when the extension UI is reset", () => {
+		const context = createContext();
+		Object.assign(context, {
+			clearExtensionTerminalInputListeners: vi.fn(),
+			setExtensionFooter: vi.fn(),
+			setExtensionHeader: vi.fn(),
+			clearExtensionWidgets: vi.fn(),
+			footerDataProvider: { clearExtensionStatuses: vi.fn() },
+			footer: { invalidate: vi.fn() },
+			setCustomEditorComponent: vi.fn(),
+			setupAutocompleteProvider: vi.fn(),
+			defaultEditor: {},
+			updateTerminalTitle: vi.fn(),
+			setWorkingIndicator: vi.fn(),
+			setHiddenThinkingLabel: vi.fn(),
+		});
+		const ui = context.createExtensionUIContext();
+		ui.setProgramStatus({ kind: "question", message: "Left at the prompt?" });
+
+		context.resetExtensionUI();
+		expect(context.programStatus.setBlocked).toHaveBeenLastCalledWith("extension", undefined);
 	});
 });

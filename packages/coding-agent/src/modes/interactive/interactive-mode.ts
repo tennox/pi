@@ -203,7 +203,12 @@ import { refreshModelCatalogs } from "./model-catalog-refresh.ts";
 import { getModelSearchPenalty, getModelSearchText } from "./model-search.ts";
 import { ProgramResumeReporter } from "./program-resume-reporter.ts";
 import { modelStatusCompleter, ProgramStatusLine } from "./program-status-line.ts";
-import { type BlockedStatus, dialogBlockedStatus, ProgramStatusReporter } from "./program-status-reporter.ts";
+import {
+	type BlockedStatus,
+	dialogBlockedStatus,
+	EXTENSION_BLOCKED_SOURCE,
+	ProgramStatusReporter,
+} from "./program-status-reporter.ts";
 import { shareSession } from "./session-share.ts";
 import {
 	getAvailableThemes,
@@ -2728,6 +2733,8 @@ export class InteractiveMode {
 			this.extensionDialogs = [];
 			this.showTopExtensionDialog();
 		}
+		// Reloaded extensions get a fresh context and cannot clear their standing program status themselves.
+		this.programStatus.setBlocked(EXTENSION_BLOCKED_SOURCE, undefined);
 		// Reload and session switches replace every extension without calling done(): remove their overlays,
 		// newest first, the same way done() does, but leave the promises pending as for inline dialogs.
 		for (const removeOverlay of [...this.extensionOverlays.values()].reverse()) removeOverlay();
@@ -2922,6 +2929,7 @@ export class InteractiveMode {
 			setFooter: (factory) => this.setExtensionFooter(factory),
 			setHeader: (factory) => this.setExtensionHeader(factory),
 			setTitle: (title) => this.ui.terminal.setTitle(title),
+			setProgramStatus: (status) => this.programStatus.setBlocked(EXTENSION_BLOCKED_SOURCE, status),
 			custom: (factory, options) => this.showExtensionCustom(factory, options),
 			pasteToEditor: (text) => {
 				this.editor.handleInput(`\x1b[200~${text}\x1b[201~`);
