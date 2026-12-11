@@ -94,7 +94,13 @@ describe("startup dialog program status", () => {
 		]);
 		const terminal = await startedTerminal();
 		expect(terminal.reports).toEqual([
-			{ state: "blocked", app: "pi", kind: "question", message: "Trust project folder?" },
+			{
+				state: "blocked",
+				app: "pi",
+				kind: "question",
+				message: "Trust project folder?",
+				details: "/work/project Details",
+			},
 		]);
 
 		terminal.type("\r");
@@ -112,7 +118,13 @@ describe("startup dialog program status", () => {
 		const result = context.ui.confirm("Load project extensions?", "They run with your permissions.");
 		const terminal = await startedTerminal();
 		expect(terminal.reports).toEqual([
-			{ state: "blocked", app: "pi", kind: "permission", message: "Load project extensions?" },
+			{
+				state: "blocked",
+				app: "pi",
+				kind: "permission",
+				message: "Load project extensions?",
+				details: "They run with your permissions.",
+			},
 		]);
 
 		terminal.type("\r");
@@ -137,7 +149,13 @@ describe("startup dialog program status", () => {
 		});
 		const terminal = await startedTerminal();
 		expect(terminal.reports).toEqual([
-			{ state: "blocked", app: "pi", kind: "permission", message: "Trust project folder?" },
+			{
+				state: "blocked",
+				app: "pi",
+				kind: "permission",
+				message: "Trust project folder?",
+				details: `${projectDir} This allows pi to load .pi settings and resources, install missing project packages, and execute project extensions.`,
+			},
 		]);
 
 		terminal.type("\r");

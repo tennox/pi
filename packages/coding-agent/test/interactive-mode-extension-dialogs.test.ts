@@ -107,6 +107,7 @@ describe("InteractiveMode extension dialogs", () => {
 		expect(context.programStatus.setBlocked).toHaveBeenLastCalledWith("extension-dialog", {
 			kind: "permission",
 			message: "Second",
+			details: "second dialog",
 		});
 		context.focused?.handleInput?.("\x1b");
 		await expect(second).resolves.toBe(false);
@@ -115,6 +116,7 @@ describe("InteractiveMode extension dialogs", () => {
 		expect(context.programStatus.setBlocked).toHaveBeenLastCalledWith("extension-dialog", {
 			kind: "permission",
 			message: "First",
+			details: "first dialog",
 		});
 		context.focused?.handleInput?.("\r");
 		await expect(first).resolves.toBe(true);
@@ -129,6 +131,7 @@ describe("InteractiveMode extension dialogs", () => {
 		expect(context.programStatus.setBlocked).toHaveBeenLastCalledWith("extension-dialog", {
 			kind: "question",
 			message: "Trust project folder?",
+			details: "/work/project Details",
 		});
 
 		context.focused?.handleInput?.("\r");
