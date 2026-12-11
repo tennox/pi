@@ -6,6 +6,7 @@
 
 - User-entered `!` / `!!` commands and RPC `bash` requests now receive the `PI_*` session environment (`PI_SESSION_ID`, `PI_SESSION_FILE`, `PI_PROVIDER`, `PI_MODEL`, `PI_REASONING_LEVEL`) that the `bash` tool already exposes, so identity-dependent tooling works from an interactive shell command.
 - Fixed the exported session header (`/export`, `/share`, `--export`) to count the same token and cost usage as `/session`: tool results, cache warming, compactions and branch summaries, not only assistant replies ([#12762](https://github.com/earendil-works/pi/issues/12762), [#12763](https://github.com/earendil-works/pi/pull/12763) by [@acmerfight](https://github.com/acmerfight))
+- Fixed the status line's model pin: it resolves an ordered list of flash models (and skips an id the catalog no longer has) instead of calling one hardcoded name, which cost a failed request per generation once that name was gone and silently left the record on its last line
 
 ## [1.9.0] - 2026-12-09
 

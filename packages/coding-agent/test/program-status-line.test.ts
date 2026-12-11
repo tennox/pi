@@ -145,14 +145,18 @@ describe("ProgramStatusLine", () => {
 });
 
 describe("modelStatusCompleter", () => {
-	const pinned = { provider: "litellm", id: "mimo26f-pay" } as unknown as Model<Api>;
+	const pinned = { provider: "litellm", id: "title" } as unknown as Model<Api>;
 	const session = { provider: "anthropic", id: "some-model" } as unknown as Model<Api>;
 
-	/** A registry stub whose `complete` records the options each candidate was called with. */
-	function registryStub(candidates: { pinned?: Model<Api>; session?: Model<Api> }) {
+	/**
+	 * A registry stub whose `complete` records the options each candidate was called with, and whose
+	 * `find` answers per model id — the completer resolves its ids against the catalog, so a stub that
+	 * ignores the id cannot tell a live pin from a removed one.
+	 */
+	function registryStub(byId: Record<string, Model<Api>>) {
 		const calls: Array<{ model: Model<Api>; options: ModelsApiStreamOptions<Api> }> = [];
 		const registry = {
-			find: () => candidates.pinned,
+			find: (_provider: string, id: string) => byId[id],
 			hasConfiguredAuth: () => true,
 			complete: async (model: Model<Api>, _context: unknown, options: ModelsApiStreamOptions<Api>) => {
 				calls.push({ model, options });
@@ -163,7 +167,7 @@ describe("modelStatusCompleter", () => {
 	}
 
 	it("pins the cheap model, disables its thinking, and guards the call", async () => {
-		const { registry, calls } = registryStub({ pinned });
+		const { registry, calls } = registryStub({ title: pinned });
 		const complete = modelStatusCompleter(
 			() => registry,
 			() => session,
@@ -184,7 +188,7 @@ describe("modelStatusCompleter", () => {
 			return assistantText("waiting on a build");
 		});
 		const registry = {
-			find: () => pinned,
+			find: (_provider: string, id: string) => (id === "title" ? pinned : undefined),
 			hasConfiguredAuth: () => true,
 			complete: completeMock,
 		} as unknown as ModelRegistry;
@@ -198,12 +202,24 @@ describe("modelStatusCompleter", () => {
 		expect(calls[1].options.samplingParams).toBeUndefined();
 	});
 
+	it("skips an id the catalog no longer has and uses the next one", async () => {
+		// Regression: a pinned name that no longer exists must cost a skipped candidate, not a 400.
+		const interim = { provider: "litellm", id: "mimo26f" } as unknown as Model<Api>;
+		const { registry, calls } = registryStub({ mimo26f: interim });
+		const complete = modelStatusCompleter(
+			() => registry,
+			() => session,
+		);
+		await expect(complete("prompt")).resolves.toBe("refactoring the resolver");
+		expect(calls.map((call) => call.model)).toEqual([interim]);
+	});
+
 	it("returns nothing when every candidate fails or none is usable", async () => {
 		const completeMock = vi.fn(async () => {
 			throw new Error("leg 4xx");
 		});
 		const registry = {
-			find: () => pinned,
+			find: (_provider: string, id: string) => (id === "title" ? pinned : undefined),
 			hasConfiguredAuth: () => true,
 			complete: completeMock,
 		} as unknown as ModelRegistry;

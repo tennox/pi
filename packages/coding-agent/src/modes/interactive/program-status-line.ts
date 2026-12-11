@@ -164,25 +164,30 @@ function statusLineFrom(response: AssistantMessage): string | undefined {
 }
 
 /**
- * Pinned status model: the cheap flash model whose serving leg honors `reasoning:{effort:"none"}`,
+ * Pinned status models, in order: FLASH-class legs on a serving leg that honors `reasoning:{effort:"none"}`,
  * so the completion cannot be eaten by thinking (the shared maxTokens budget with the reasoning
  * budget makes reasoning legs answer with `finish_reason=length` and empty content). The call
  * follows the proven title-generation trick (pi-title): the pinned model with thinking disabled
  * first, then the session model whose thinking cannot be disabled — where the 1024-token headroom
  * absorbs its thinking instead. `timeoutMs` keeps a hung request from holding the `generating` flag
  * forever. Everything a candidate fails at (alias gone, leg 4xx, timeout) just moves to the next.
+ *
+ * Sub-rate legs first with a PAYG tail, so the line always lands: `title` is the proxy's purpose
+ * group (routing lives in litellm, so re-pointing it never needs a pi build), `mimo26f` the interim
+ * chat chain. Resolved per use — an id the catalog no longer has is skipped rather than calling it:
+ * a removed name (like the old `mimo26f-pay` pin) must cost a skipped candidate, not a 400.
  */
 const STATUS_MODEL_PROVIDER = "litellm";
-const STATUS_MODEL_ID = "mimo26f-pay";
+const STATUS_MODEL_IDS = ["title", "mimo26f"];
 /** Headroom for the session-model fallback leg: its thinking and answer together fit well below. */
 const STATUS_MAX_TOKENS = 1024;
 const STATUS_TIMEOUT_MS = 30_000;
 
 /**
  * The {@link StatusLineCompleter} behind {@link ProgramStatusLine}: completes the status prompt on
- * the pinned cheap model (see {@link STATUS_MODEL_ID}) with thinking disabled, falling back to the
- * session model. Returns undefined when neither model is usable, which keeps the record on its
- * last known line.
+ * the pinned flash models (see {@link STATUS_MODEL_IDS}) with thinking disabled, falling back to
+ * the session model. Returns undefined when none is usable, which keeps the record on its last
+ * known line.
  */
 export function modelStatusCompleter(
 	getModelRegistry: () => ModelRegistry | undefined,
@@ -192,12 +197,13 @@ export function modelStatusCompleter(
 		const registry = getModelRegistry();
 		if (!registry) return undefined;
 		const candidates: Array<{ model: Model<Api>; thinkingOff: boolean }> = [];
-		const pinned = registry.find(STATUS_MODEL_PROVIDER, STATUS_MODEL_ID);
-		if (pinned && registry.hasConfiguredAuth(pinned)) candidates.push({ model: pinned, thinkingOff: true });
-		const session = getSessionModel();
-		if (session && session !== pinned && registry.hasConfiguredAuth(session)) {
-			candidates.push({ model: session, thinkingOff: false });
-		}
+		const addCandidate = (model: Model<Api> | undefined, thinkingOff: boolean) => {
+			if (!model || !registry.hasConfiguredAuth(model)) return;
+			if (candidates.some((candidate) => candidate.model === model)) return;
+			candidates.push({ model, thinkingOff });
+		};
+		for (const id of STATUS_MODEL_IDS) addCandidate(registry.find(STATUS_MODEL_PROVIDER, id), true);
+		addCandidate(getSessionModel(), false);
 		for (const candidate of candidates) {
 			try {
 				const response = await registry.complete(
