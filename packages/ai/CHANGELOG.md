@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed a proxy's failed fallback walk being treated as a hard provider limit: the quota/billing exclusions no longer apply when the gateway reports that it walked its fallbacks (`… failed with the error above. Fallback to … also failed: …`), since the primary error is the first leg's and a retry walks the chain again
+
 ## [1.9.0] - 2026-12-09
 
 ### Added

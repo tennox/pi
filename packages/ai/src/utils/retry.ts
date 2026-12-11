@@ -41,6 +41,15 @@ const NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN = buildProviderErrorPattern([
 	"is not available on the Google AI Ultra plan",
 ]);
 
+/**
+ * A gateway that reports its failed fallback walk after the primary error, as litellm's proxy
+ * does: "… LiteLLM: model group 'x' failed with the error above. Fallback to y, z also failed:
+ * <one leg's error>". The primary error there belongs to the FIRST leg the gateway tried, so a
+ * limit on it says nothing about the request: the next attempt walks the chain again and may
+ * land on a leg that serves it.
+ */
+const GATEWAY_FALLBACK_WALK_PATTERN = /failed with the error above\.\s*Fallback to .+? also failed:/i;
+
 const RETRYABLE_PROVIDER_ERROR_PATTERN = buildProviderErrorPattern([
 	// Generic provider load, HTTP status, and server-side transient failures.
 	"overloaded",
@@ -329,6 +338,11 @@ export async function retryAssistantCall(
 export function isRetryableAssistantError(message: AssistantMessage): boolean {
 	if (message.stopReason !== "error" || !message.errorMessage) return false;
 	const errorMessage = message.errorMessage;
-	if (NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN.test(errorMessage)) return false;
+	// The hard-limit veto judges the EFFECTIVE error only. A gateway that already walked its
+	// fallbacks reports the lead leg's limit as the primary error while the walk's own outcome
+	// rides along in the same text — vetoing on that would fail a request fast for a limit the
+	// retry re-walks (a lead whose subscription quota is spent is normal state, not a verdict).
+	const walkedFallbacks = GATEWAY_FALLBACK_WALK_PATTERN.test(errorMessage);
+	if (!walkedFallbacks && NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN.test(errorMessage)) return false;
 	return RETRYABLE_PROVIDER_ERROR_PATTERN.test(errorMessage);
 }

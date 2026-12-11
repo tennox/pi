@@ -198,6 +198,22 @@ describe("provider retry classification", () => {
 		).toBe(false);
 	});
 
+	// A gateway's failed fallback walk re-routes on the next attempt, so the lead leg's hard limit
+	// is not the request's verdict. Regression: a lead on a spent Go allowance vetoed every request
+	// the proxy's last fallback leg happened to drop on a transient throttle, and the session died
+	// instead of retrying.
+	it("retries a gateway fallback walk whose primary error is a hard limit", () => {
+		const errorMessage =
+			'429: {"message":"litellm.RateLimitError: Ocgo-mException - Error code: 429 - {\'error\': {\'type\': \'GoUsageLimitError\', \'message\': \'Go usage limit reached (weekly)\'}}\n\nLiteLLM: model group \'mimo\' failed with the error above. Fallback to mimo-a, mimo-b also failed: litellm.PaymentRequiredError: Error code: 402 - {"type":"insufficient_balance"}","type":"throttling_error","code":"429"}';
+		expect(isRetryableAssistantError(fauxAssistantMessage("", { stopReason: "error", errorMessage }))).toBe(true);
+	});
+
+	it("keeps a gateway limit error non-retryable when the gateway had no fallbacks to walk", () => {
+		const errorMessage =
+			"429: {\"message\":\"litellm.RateLimitError: Error code: 429 - {'error': {'type': 'GoUsageLimitError'}}\n\nLiteLLM: model group 'mimo-a' failed with the error above and no fallback model group was found for it, so the request was not retried on another model.\",\"code\":\"429\"}";
+		expect(isRetryableAssistantError(fauxAssistantMessage("", { stopReason: "error", errorMessage }))).toBe(false);
+	});
+
 	it("keeps the ChatGPT subscription usage limit non-retryable", () => {
 		const errorMessage =
 			'OpenAI API error (429): {"code":"subscription_sharing_usage_limit_exceeded","message":"Usage limit reached."}';
