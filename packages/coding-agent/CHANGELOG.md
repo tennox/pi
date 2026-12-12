@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Middle click pastes the X11/Wayland PRIMARY selection on Linux in fullscreen mode: the press moves the composer cursor to the clicked cell and the pasted text lands there, and a middle click anywhere else in the pane pastes at the cursor. pi reports the mouse, so the terminal forwards its middle clicks instead of pasting them itself
+
 ### Fixed
 
 - User-entered `!` / `!!` commands and RPC `bash` requests now receive the `PI_*` session environment (`PI_SESSION_ID`, `PI_SESSION_FILE`, `PI_PROVIDER`, `PI_MODEL`, `PI_REASONING_LEVEL`) that the `bash` tool already exposes, so identity-dependent tooling works from an interactive shell command.

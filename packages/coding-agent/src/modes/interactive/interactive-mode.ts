@@ -137,7 +137,12 @@ import { hasTrustRequiringProjectResources, ProjectTrustStore } from "../../core
 import { getUsageCostBreakdown } from "../../core/usage-totals.ts";
 import { addMcpServerConfig } from "../../extensions/mcp/config.ts";
 import { getChangelogPath, getNewEntries, normalizeChangelogLinks, parseChangelog } from "../../utils/changelog.ts";
-import { copyToClipboard, readClipboardFilePaths, readClipboardText } from "../../utils/clipboard.ts";
+import {
+	copyToClipboard,
+	readClipboardFilePaths,
+	readClipboardText,
+	readPrimarySelection,
+} from "../../utils/clipboard.ts";
 import { extensionForImageMimeType, readClipboardImage } from "../../utils/clipboard-image.ts";
 import { flushStdout } from "../../utils/flush-stdout.ts";
 import { parseGitUrl } from "../../utils/git.ts";
@@ -746,7 +751,10 @@ export class InteractiveMode {
 
 	private options: InteractiveModeOptions;
 	private readonly onRightClickPaste = (): void => {
-		void this.handleRightClickPaste();
+		void this.pasteIntoFocusedComponent(readClipboardText);
+	};
+	private readonly onMiddleClickPaste = (): void => {
+		void this.pasteIntoFocusedComponent(readPrimarySelection);
 	};
 	private autoTrustOnReloadCwd: string | undefined;
 	private themeController: InteractiveThemeController;
@@ -793,6 +801,7 @@ export class InteractiveMode {
 			logDirectory: getAgentDir(),
 			terminal: options.terminal,
 			onRightClickPaste: this.onRightClickPaste,
+			onMiddleClickPaste: this.onMiddleClickPaste,
 			fullscreenCopyOnSelect: this.settingsManager.getFullscreenCopyOnSelect(),
 			fullscreenCopyOnSelectTarget: this.settingsManager.getFullscreenCopyOnSelectTarget(),
 			fullscreenWheelScrollLines: this.settingsManager.getFullscreenWheelScrollLines(),
@@ -1097,6 +1106,7 @@ export class InteractiveMode {
 			logDirectory: getAgentDir(),
 			terminal,
 			onRightClickPaste: this.onRightClickPaste,
+			onMiddleClickPaste: this.onMiddleClickPaste,
 			fullscreenCopyOnSelect: this.settingsManager.getFullscreenCopyOnSelect(),
 			fullscreenCopyOnSelectTarget: this.settingsManager.getFullscreenCopyOnSelectTarget(),
 			fullscreenWheelScrollLines: this.settingsManager.getFullscreenWheelScrollLines(),
@@ -3400,12 +3410,13 @@ export class InteractiveMode {
 		};
 	}
 
-	private async handleRightClickPaste(): Promise<void> {
+	/** Paste clipboard text into the focused component at its cursor, as a bracketed paste. */
+	private async pasteIntoFocusedComponent(readText: () => Promise<string | null>): Promise<void> {
 		const target = this.renderer.getFocusedComponent();
 		const handleInput = target?.handleInput;
 		if (!target || !handleInput) return;
 		try {
-			const text = await readClipboardText();
+			const text = await readText();
 			if (!text || this.renderer.getFocusedComponent() !== target) return;
 			handleInput.call(target, `\x1b[200~${text}\x1b[201~`);
 			this.ui.requestRender();

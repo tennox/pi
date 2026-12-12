@@ -524,6 +524,41 @@ describe("TuiAltScreen", () => {
 		}
 	});
 
+	it("invokes the middle-click paste handler only for a plain middle press on Linux", () => {
+		const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");
+		assert.ok(platformDescriptor);
+		const terminal = new VirtualTerminal();
+		let pasteCount = 0;
+		const tui = new TuiAltScreen(terminal, undefined, undefined, {
+			onMiddleClickPaste: () => {
+				pasteCount += 1;
+			},
+		});
+		try {
+			Object.defineProperty(process, "platform", { configurable: true, value: "darwin" });
+			tui.start();
+			terminal.sendInput("\x1b[<1;1;1M");
+			assert.strictEqual(pasteCount, 0);
+
+			Object.defineProperty(process, "platform", { configurable: true, value: "linux" });
+			terminal.sendInput("\x1b[<1;1;1M");
+			assert.strictEqual(pasteCount, 1);
+
+			// Release, modifiers, motion, and the other buttons are not a plain middle press.
+			for (const sequence of ["\x1b[<1;1;1m", "\x1b[<5;1;1M", "\x1b[<9;1;1M", "\x1b[<17;1;1M", "\x1b[<33;1;1M"]) {
+				terminal.sendInput(sequence);
+				assert.strictEqual(pasteCount, 1, `${sequence} must not paste`);
+			}
+
+			terminal.sendInput("\x1b[<0;1;1M");
+			terminal.sendInput("\x1b[<2;1;1M");
+			assert.strictEqual(pasteCount, 1);
+		} finally {
+			tui.stop();
+			Object.defineProperty(process, "platform", platformDescriptor);
+		}
+	});
+
 	it("reveals an auto scrollbar when the pointer enters its hidden track", async () => {
 		const terminal = new RecordingTerminal(10, 5);
 		const tui = new TuiAltScreen(terminal);
