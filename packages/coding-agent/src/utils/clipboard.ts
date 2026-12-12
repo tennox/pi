@@ -80,6 +80,26 @@ export async function readClipboardText(): Promise<string | null> {
 	}
 }
 
+/**
+ * Read the X11/Wayland PRIMARY selection, the one a middle click pastes. Only Linux has a PRIMARY
+ * selection; WSL routes its clipboard to Windows, which has none.
+ */
+export async function readPrimarySelection(): Promise<string | null> {
+	const p = platform();
+	const env = process.env;
+	if (p !== "linux" || isWSL(p, env)) return null;
+	const commands: [string, string[]][] = [];
+	if (env.WAYLAND_DISPLAY) commands.push(["wl-paste", ["--primary", "--no-newline", "--type", "text"]]);
+	if (env.DISPLAY) {
+		commands.push(["xclip", ["-selection", "primary", "-out"]], ["xsel", ["--primary", "--output"]]);
+	}
+	for (const [command, args] of commands) {
+		const bytes = await runClipboardCommand(command, args, { timeoutMs: 5000 });
+		if (bytes !== undefined) return bytes.toString("utf8") || null;
+	}
+	return null;
+}
+
 /** Read file paths, such as Finder file copies, from the native clipboard. */
 export async function readClipboardFilePaths(): Promise<string[] | null> {
 	const paths = await getNativeClipboard()?.getFilePaths?.();
