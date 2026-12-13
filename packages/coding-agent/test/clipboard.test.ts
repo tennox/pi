@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import type * as OsModule from "node:os";
 import type { NativeClipboard } from "@earendil-works/pi-tui";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { copyToClipboard, readClipboardText } from "../src/utils/clipboard.ts";
+import { copyToClipboard, readClipboardText, readPrimarySelection } from "../src/utils/clipboard.ts";
 
 const mocks = vi.hoisted(() => ({
 	clipboard: {
@@ -127,6 +127,33 @@ describe("readClipboardText", () => {
 		mocks.command.mockImplementation(async (name) => (name === "wl-paste" ? undefined : Buffer.from("X11 text")));
 		await expect(readClipboardText()).resolves.toBe("X11 text");
 		expect(mocks.getNativeClipboard).not.toHaveBeenCalled();
+	});
+});
+
+describe("readPrimarySelection", () => {
+	for (const [env, command, args, calls] of [
+		["WAYLAND_DISPLAY", "wl-paste", ["--primary", "--no-newline", "--type", "text"], ["wl-paste"]],
+		["DISPLAY", "xclip", ["-selection", "primary", "-out"], ["xclip"]],
+		["DISPLAY", "xsel", ["--primary", "--output"], ["xclip", "xsel"]],
+	] as const) {
+		test.each(["primary text", ""])(`${command} result %j stops fallback`, async (text) => {
+			mocks.platform.mockReturnValue("linux");
+			vi.stubEnv("DISPLAY", ":0");
+			vi.stubEnv(env, "1");
+			mocks.command.mockImplementation(async (name) => (name === command ? Buffer.from(text) : undefined));
+			await expect(readPrimarySelection()).resolves.toBe(text || null);
+			expect(mocks.command.mock.calls.map(([name]) => name)).toEqual(calls);
+			expect(mocks.command).toHaveBeenLastCalledWith(command, args, { timeoutMs: 5000 });
+		});
+	}
+	test("returns null where no PRIMARY selection exists", async () => {
+		await expect(readPrimarySelection()).resolves.toBeNull();
+		mocks.platform.mockReturnValue("linux");
+		await expect(readPrimarySelection()).resolves.toBeNull();
+		vi.stubEnv("DISPLAY", ":0");
+		vi.stubEnv("WSL_DISTRO_NAME", "Ubuntu");
+		await expect(readPrimarySelection()).resolves.toBeNull();
+		expect(mocks.command).not.toHaveBeenCalled();
 	});
 });
 

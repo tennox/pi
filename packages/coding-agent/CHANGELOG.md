@@ -5,6 +5,7 @@
 ### Added
 
 - `ctx.ui.setProgramStatus()` reports blocked program status (OSC 7501) from an extension: pass `{ kind: "question" | "permission" | "auth", message }` while the session cannot continue without the user (an open question, an approval, or a credential the model waits on), `undefined` to clear. The status persists after the run settles and is cleared on the next run start, on session switch, and on `/reload`; all extensions share one source, so the most recently set status wins
+- Middle click pastes the X11/Wayland PRIMARY selection on Linux in fullscreen mode: the press moves the composer cursor to the clicked cell and the pasted text lands there, and a middle click anywhere else in the pane pastes at the cursor. pi reports the mouse, so the terminal forwards its middle clicks instead of pasting them itself
 
 ### Fixed
 

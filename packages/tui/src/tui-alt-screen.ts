@@ -189,6 +189,12 @@ export interface TuiAltScreenOptions {
 	openUrl?: (url: string) => void;
 	/** Handle an unmodified secondary-button press for clipboard paste. Currently enabled on Windows only. */
 	onRightClickPaste?: () => void;
+	/**
+	 * Handle an unmodified middle-button press for PRIMARY selection paste. Currently enabled on
+	 * Linux only: terminals that report the mouse to the application forward middle clicks instead
+	 * of pasting PRIMARY themselves, so the application has to do it.
+	 */
+	onMiddleClickPaste?: () => void;
 	/** Automatically copy selected text to the clipboard on mouse release (default: true). */
 	copyOnSelect?: boolean;
 	/**
@@ -259,6 +265,7 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 	private readonly scrollToEndIndicator?: () => string;
 	private readonly openUrl?: (url: string) => void;
 	private readonly onRightClickPaste?: () => void;
+	private readonly onMiddleClickPaste?: () => void;
 	private copyOnSelect: boolean;
 	private readonly copySelection?: (text: string) => Promise<boolean | string>;
 
@@ -286,6 +293,7 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 		this.scrollToEndIndicator = options.scrollToEndIndicator;
 		this.openUrl = options.openUrl;
 		this.onRightClickPaste = options.onRightClickPaste;
+		this.onMiddleClickPaste = options.onMiddleClickPaste;
 		this.copyOnSelect = options.copyOnSelect ?? true;
 		this.copySelection = options.copySelection;
 		this.addInputListener((data) => this.handleViewportInput(data));
@@ -981,6 +989,7 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 		}
 
 		if (this.handleRightClickPaste(raw)) return;
+		if (this.handleMiddleClickPaste(raw)) return;
 		this.handleSelectionMouseEvent(raw);
 	}
 
@@ -1055,6 +1064,28 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 		} catch {
 			// Clipboard paste is best-effort.
 		}
+		return true;
+	}
+
+	private handleMiddleClickPaste(event: SgrMouseEvent): boolean {
+		// Bit 32 marks motion: a middle-button drag must not paste on every step. Modifiers stay out
+		// too, so a terminal that pastes on shift+middle itself cannot paste twice.
+		if (
+			!this.onMiddleClickPaste ||
+			process.platform !== "linux" ||
+			event.release ||
+			(event.button & 3) !== 1 ||
+			(event.button & (4 | 8 | 16 | 32)) !== 0
+		) {
+			return false;
+		}
+		try {
+			this.onMiddleClickPaste();
+		} catch {
+			// PRIMARY paste is best-effort.
+		}
+		// A composing editor moves its cursor on the press that reaches this fallback.
+		this.requestRender();
 		return true;
 	}
 

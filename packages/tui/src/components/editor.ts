@@ -657,17 +657,31 @@ export class Editor implements Component, Focusable {
 			return result ? { ...result, focus: true } : undefined;
 		}
 
+		// A middle press positions the cursor like a click but stays unhandled: on Linux the renderer
+		// then pastes the PRIMARY selection at that cursor (vim's mouse-2). Other platforms have no
+		// PRIMARY selection, so the press keeps doing nothing there.
+		if (process.platform === "linux" && event.type === "press" && event.button === "middle") {
+			this.placeCursorAtCell(event);
+			return undefined;
+		}
+
 		// Leave press/drag/release unhandled so the renderer's screen-level text
 		// selection can run over the editor rows (drag to select, release to copy).
 		// The renderer synthesizes a click when press and release land on the same
 		// cell without movement, which is the gesture that positions the cursor.
 		if (event.type !== "click" || event.button !== "left") return undefined;
-		if (event.y <= 0 || event.y > this.renderedVisibleLineCount) return { handled: true, focus: true };
+		this.placeCursorAtCell(event);
+		return { handled: true, focus: true };
+	}
+
+	/** Move the cursor to the cell of a mouse event, clamped to the nearest text position. */
+	private placeCursorAtCell(event: TuiMouseEvent): void {
+		if (event.y <= 0 || event.y > this.renderedVisibleLineCount) return;
 
 		const visualLines = this.buildVisualLineMap(this.lastWidth);
 		const visualLineIndex = this.scrollOffset + event.y - 1;
 		const visualLine = visualLines[visualLineIndex];
-		if (!visualLine) return { handled: true, focus: true };
+		if (!visualLine) return;
 		const logicalLine = this.state.lines[visualLine.logicalLine] ?? "";
 		const chunkEnd = visualLine.startCol + visualLine.length;
 		const chunk = logicalLine.slice(visualLine.startCol, chunkEnd);
@@ -696,7 +710,6 @@ export class Editor implements Component, Focusable {
 		this.lastAction = null;
 		this.exitHistoryBrowsing();
 		if (this.autocompleteState) this.updateAutocomplete();
-		return { handled: true, focus: true };
 	}
 
 	handleInput(data: string): void {

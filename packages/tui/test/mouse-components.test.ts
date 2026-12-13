@@ -2,8 +2,10 @@ import assert from "node:assert";
 import { describe, it } from "node:test";
 import { Editor, type EditorTheme } from "../src/components/editor.ts";
 import { Input } from "../src/components/input.ts";
+import { MouseRegion } from "../src/components/mouse-region.ts";
 import { SelectList, type SelectListTheme } from "../src/components/select-list.ts";
 import { SettingsList, type SettingsListTheme } from "../src/components/settings-list.ts";
+import { Text } from "../src/components/text.ts";
 import { Container, type TuiMouseEvent, type TuiMouseEventType } from "../src/tui.ts";
 import { TuiAltScreen } from "../src/tui-alt-screen.ts";
 import { VirtualTerminal } from "./virtual-terminal.ts";
@@ -281,6 +283,63 @@ describe("mouse-aware components", () => {
 		assert.strictEqual(editor.getText(), "heXllo");
 		assert.strictEqual(tui.getFocusedComponent(), editor);
 		tui.stop();
+	});
+
+	it("positions the editor cursor under a middle press and lets the renderer paste there", async () => {
+		const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");
+		assert.ok(platformDescriptor);
+		const terminal = new VirtualTerminal(20, 6);
+		let pasteCount = 0;
+		const tui = new TuiAltScreen(terminal, undefined, undefined, {
+			onMiddleClickPaste: () => {
+				pasteCount += 1;
+			},
+		});
+		const editor = new Editor(tui, editorTheme);
+		editor.setText("hello");
+		tui.addChild(editor);
+		try {
+			Object.defineProperty(process, "platform", { configurable: true, value: "linux" });
+			tui.start();
+			await terminal.waitForRender();
+
+			terminal.sendInput("\x1b[<1;3;2M");
+			await terminal.waitForRender();
+			assert.strictEqual(pasteCount, 1);
+
+			// The press moved the cursor to the clicked cell, which is where the paste lands.
+			editor.handleInput("\x1b[200~pasted\x1b[201~");
+			assert.strictEqual(editor.getText(), "hepastedllo");
+		} finally {
+			tui.stop();
+			Object.defineProperty(process, "platform", platformDescriptor);
+		}
+	});
+
+	it("leaves a middle press to the component that consumed it", async () => {
+		const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");
+		assert.ok(platformDescriptor);
+		const terminal = new VirtualTerminal(20, 6);
+		let pasteCount = 0;
+		const tui = new TuiAltScreen(terminal, undefined, undefined, {
+			onMiddleClickPaste: () => {
+				pasteCount += 1;
+			},
+		});
+		// Stands in for a dialog or popup that owns the clicks in its box.
+		tui.addChild(new MouseRegion(new Text("popup"), () => ({ handled: true })));
+		try {
+			Object.defineProperty(process, "platform", { configurable: true, value: "linux" });
+			tui.start();
+			await terminal.waitForRender();
+
+			terminal.sendInput("\x1b[<1;2;2M");
+			await terminal.waitForRender();
+			assert.strictEqual(pasteCount, 0);
+		} finally {
+			tui.stop();
+			Object.defineProperty(process, "platform", platformDescriptor);
+		}
 	});
 
 	it("selects and copies editor text on drag instead of moving the cursor", async () => {

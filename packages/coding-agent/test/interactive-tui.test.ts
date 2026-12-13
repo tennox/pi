@@ -23,6 +23,7 @@ const clipboardMocks = vi.hoisted(() => ({
 	copyToClipboard: vi.fn<(text: string, target?: "clipboard" | "primary") => Promise<void>>(),
 	readClipboardFilePaths: vi.fn<() => Promise<string[] | null>>(),
 	readClipboardText: vi.fn<() => Promise<string | null>>(),
+	readPrimarySelection: vi.fn<() => Promise<string | null>>(),
 }));
 
 vi.mock("../src/utils/clipboard.ts", () => clipboardMocks);
@@ -186,9 +187,12 @@ describe("createInteractiveTui", () => {
 	});
 });
 
-describe("InteractiveMode right-click paste", () => {
-	it("feeds clipboard text to the focused component as a bracketed paste", async () => {
-		clipboardMocks.readClipboardText.mockResolvedValue("clipboard text");
+describe("InteractiveMode clipboard paste gestures", () => {
+	it.each([
+		["right-click", clipboardMocks.readClipboardText, "clipboard text"],
+		["middle-click", clipboardMocks.readPrimarySelection, "primary text"],
+	] as const)("feeds %s text to the focused component as a bracketed paste", async (_gesture, reader, text) => {
+		reader.mockResolvedValue(text);
 		const handleInput = vi.fn<(data: string) => void>();
 		const target = { render: () => [], invalidate: () => {}, handleInput } satisfies Component;
 		const requestRender = vi.fn();
@@ -197,12 +201,12 @@ describe("InteractiveMode right-click paste", () => {
 			ui: { requestRender },
 		};
 		const prototype = InteractiveMode.prototype as unknown as {
-			handleRightClickPaste(this: typeof context): Promise<void>;
+			pasteIntoFocusedComponent(this: typeof context, readText: () => Promise<string | null>): Promise<void>;
 		};
 
-		await prototype.handleRightClickPaste.call(context);
+		await prototype.pasteIntoFocusedComponent.call(context, reader);
 
-		expect(handleInput).toHaveBeenCalledWith("\x1b[200~clipboard text\x1b[201~");
+		expect(handleInput).toHaveBeenCalledWith(`\x1b[200~${text}\x1b[201~`);
 		expect(requestRender).toHaveBeenCalledOnce();
 	});
 });
