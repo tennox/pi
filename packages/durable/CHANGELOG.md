@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `createCodingTools()` takes `bash`'s own options (`CodingToolsOptions.bash`): `prepare`, which changes a command's working directory or environment before it runs, and `commandPrefix`. Its `maxLines` and `maxBytes` stay the coding tools' own. A host whose tools carry an identity into programs — a session's id, say — sets it there
+
 ### Fixed
 
 - Fixed a cancelled `write` or `edit` leaving its file empty or cut short: `NodeExecutionEnv.writeFile` finishes a write it has started, and an abort before that leaves the file as it was ([#13228](https://github.com/earendil-works/pi/issues/13228))

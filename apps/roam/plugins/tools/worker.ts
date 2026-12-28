@@ -35,14 +35,30 @@ export default defineFacet((host, self) => {
 	// The part reads `WorkerRuntime`: a registry is read from an object's `self` (a facet's setup only contributes), so
 	// the part comes from a host-lifetime object of its own.
 	contribute(host, toolsPlugin.id("coding-part"), (self) => {
-		const images = self.registry(WorkerRuntime).value.images;
+		const runtime = self.registry(WorkerRuntime).value;
+		const images = runtime.images;
 		/** Durable's tools last made, with the limits they were made with: made anew only when the limits change. */
 		let made:
 			| { readonly maxLines: number; readonly maxBytes: number; readonly tools: readonly DurableTool[] }
 			| undefined;
 		const durableWith = (maxLines: number, maxBytes: number): readonly DurableTool[] => {
 			if (made?.maxLines !== maxLines || made.maxBytes !== maxBytes)
-				made = { maxLines, maxBytes, tools: createCodingTools({ images, maxLines, maxBytes }).tools ?? [] };
+				made = {
+					maxLines,
+					maxBytes,
+					tools:
+						createCodingTools({
+							images,
+							maxLines,
+							maxBytes,
+							// A command runs with the session's id in its environment: a program it runs tells which session it serves.
+							bash: {
+								prepare: (execution) => {
+									execution.env.PI_SESSION_ID = runtime.session;
+								},
+							},
+						}).tools ?? [],
+				};
 			return made.tools;
 		};
 		// The thing the part was last given as the nearest: a nearer one made since (or none held any more) calls the

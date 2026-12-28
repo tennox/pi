@@ -847,6 +847,23 @@ describe("durable tools", () => {
 			expect(defaults.get("read")?.description).toContain("truncated to 2000 lines or 50KB");
 		});
 
+		it("runs bash through the options it was given, a command's environment among them", async () => {
+			const { tools } = createCodingTools({
+				maxLines: 10,
+				bash: {
+					maxLines: 5,
+					prepare: (execution) => {
+						execution.env.PI_SESSION_ID = "s1";
+					},
+				},
+			});
+			const bash = new Map((tools ?? []).map((tool) => [tool.name, tool])).get("bash")!;
+			// The coding tools' limits stay its own.
+			expect(bash.outputLimits).toEqual({ maxLines: 10, maxBytes: 51200, retain: "tail" });
+			const result = await run(bash, { command: 'printf %s "$PI_SESSION_ID"' }, createEnv());
+			expect(result.streamed.join("")).toBe("s1");
+		});
+
 		it("does not spill output within the limits", async () => {
 			const result = await run(createBashTool(), { command: "printf small" }, createEnv());
 			expect(result.reported).toEqual([]);
