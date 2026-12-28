@@ -7,6 +7,7 @@ import {
 	invalid,
 	PROTOCOL_VERSION,
 	stackless,
+	thrownMessage,
 } from "../../src/data/internal.ts";
 
 describe("stackless", () => {
@@ -65,6 +66,8 @@ describe("ChordError", () => {
 		const back = chordErrorFromJson(json);
 		expect(back).toBeInstanceOf(ChordError);
 		expect(back.toJSON()).toEqual(json);
+		// No frames: they would be the decoder's, never where it was raised, and a wire failure is often kept.
+		expect(back.stack).toBe("ChordError: args/text: bad");
 		expect(new ChordError({ code: "gone", message: "m" }).toJSON()).toEqual({ code: "gone", message: "m" });
 	});
 
@@ -96,11 +99,11 @@ describe("ChordError", () => {
 
 describe("protocol table", () => {
 	it("is pinned together with PROTOCOL_VERSION", () => {
-		// PROTOCOL_VERSION 5 since ERNDL-1477 (`hold.rebind`), 4 since `bound.granted` indexed a version's ticks (design
+		// PROTOCOL_VERSION 6 since the `principal` message, 5 since ERNDL-1477 (`hold.rebind`), 4 since `bound.granted` indexed a version's ticks (design
 		// §22), 3 since ERNDL-1242 (the `follow` message, `hold.follows`, `state` entries' `fresh`): every change of the
 		// table bumps it.
 		const pinned = {
-			version: 5,
+			version: 6,
 			reasons: {
 				invalid: ["args", "params", "member", "host_address", "reentrant", "read_after_bulk", "cycle"],
 				contract_mismatch: ["updating"],
@@ -148,6 +151,29 @@ describe("helpers", () => {
 		expect(wrapped.toJSON()).toEqual({ code: "unavailable", message: "open notes: boom" });
 		expect(wrapped.cause).toBe(foreign);
 		expect(asChordError("text", "open").message).toBe("open: text");
+	});
+
+	it("thrownMessage reads any thrown value and never throws", () => {
+		expect(thrownMessage(new TypeError("boom"))).toBe("boom");
+		expect(thrownMessage("text")).toBe("text");
+		expect(thrownMessage(7)).toBe("7");
+		expect(thrownMessage(Object.create(null))).toBe("[an unprintable object]");
+		const getter = new Error("hidden");
+		Object.defineProperty(getter, "message", {
+			get: () => {
+				throw new Error("no message");
+			},
+		});
+		expect(thrownMessage(getter)).toBe("[an unprintable object]");
+		// An ordinary object: `String` reaches `Object.prototype.toString`, which reads the tag.
+		const tag = Object.create(Object.prototype, {
+			[Symbol.toStringTag]: {
+				get: () => {
+					throw new Error("no tag");
+				},
+			},
+		});
+		expect(thrownMessage(tag)).toBe("[an unprintable object]");
 	});
 });
 

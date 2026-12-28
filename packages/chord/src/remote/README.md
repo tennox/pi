@@ -16,7 +16,8 @@ within each link's limits, compression at the origin, activation chains and revo
   `call`, `abort`, `retry` and `ack` to the provider side of their `origin` (0 when absent; a `hold` makes it, other
   messages for an origin without one are ignored), `closed { origin }` ends that provider side; `bound`, `state`,
   `failed`, `loading`, `result`, `error`, `gone` and `event` to the consumer side; `revoke` to the host, from a parent link only
-  (`host.revoke` with this host's own `revokedBy`; anywhere else it is ignored). `origin` is honoured only on parent and route links, where a relay's messages arrive; on a child link a message
+  (`host.revoke` with this host's own `revokedBy`; anywhere else it is ignored), and so is `principal`, which goes to the
+  provider side of its origin. `origin` is honoured only on parent and route links, where a relay's messages arrive; on a child link a message
   carrying one is a protocol error (decision "Origins only from relays"). It announces the host's `callWindow` in its
   `hello` unless it was given as trusted, then none (decision "Call windows only for untrusted links"). A provider side
   (one per origin) goes once it has no holds, no calls, no `bound`/`state` messages and no event tickets in flight; its origin's next hold makes a new one (origins are never reused).
@@ -47,6 +48,12 @@ within each link's limits, compression at the origin, activation chains and revo
   | `self.get` in a local object or a facet | the host's own | this host's |
   | a relayed hold | the arriving hold's principal | the arriving hold's incarnation |
 
+- **Principal updates** (`host.updatePrincipal`, design §4). A hold's `HoldCaller` is read as each of its calls starts, so
+  an update sets the principal there alone: in the one caller a child or route link's holds share per provider side
+  (`HostLink.actAs`), or in each named hold's own on a parent link (the `principal` message). The provider side then tells
+  the route links it relayed those holds to, one `principal` message per link with the holds' ids; one on no link now (its
+  route resolving, behind a denial's fence, its link down) is told by its next `hold`. The host's presence lists follow
+  (`callersReplaced`). This host's own references (`RemoteObject`) keep their maker's principal.
 - **Origins.** An origin is whose work a message is: 0 for the sender's own, or a relay's number for one of its
   downstream origins (a downstream link, and the origin its messages carry), one counter per host (`host.relays`),
   never reused. Messages carry it as `origin` (absent for 0) and answers carry it back.
@@ -115,7 +122,8 @@ within each link's limits, compression at the origin, activation chains and revo
   start (`loading`, then `bound` or `failed`); invalid params or a cycle leave it refused `failed { broken }`; both are
   kept for a `retry`, which re-runs the start. An object its admission denies (slice 14) is `failed { denied }`: the
   hold unbinds, every call made before its consumer learnt of it is answered `forbidden/revoked` (in flight, waiting for
-  a call-window slot at the consumer or at a relay, or crossing the `failed`), and the consumer keeps its replicas as
+  a call-window slot at the consumer or at a relay, or crossing the `failed`), except one that committed: its instance
+  answers it with its result (design §6, "A call that committed answers"); and the consumer keeps its replicas as
   its references' last values, unbound (design §7, "A reference that goes away"); the next allow sends `loading`, then
   `bound`. **Bindings are fenced per acknowledgement:** one fence per unacknowledged `bound`, so a call is decoded by
   what its consumer had applied when it sent it (A, B, C before the first `ack`: a call sent between B's and C's
@@ -206,7 +214,9 @@ within each link's limits, compression at the origin, activation chains and revo
   owner (a route) what happened without a link: a holder `attached`, the link `dropped`, the last holder `released`.
   `unreachable(error)` fails every holder `failed { waiting }` (a route's `resolve` failed, a suspension): a
   `RemoteObject` moves there, a `RelayedHold` sends `failed` downstream; the next link binds them again.
-  `requested(holder)`: a reference joined a holder it has already; without a link that counts as an `attached` (a route
+  `unused()`: a placement chose it and nothing attached (a private retry's reference released while the placement ran);
+  with no holder its route is told as at a last release, and forgets an address nothing keeps. `requested(holder)`: a
+  reference joined a holder it has already; without a link that counts as an `attached` (a route
   whose resolve failed resolves again). `releasedOn(holder, link)`: whether a denial released the holder on `link`, the
   current link, and its fence has not held it there again (what still comes from that link answers its released hold: a
   relayed hold's first `bound`). `suspended` tells whether its route suspended it (never for the parent's or the
@@ -217,7 +227,9 @@ within each link's limits, compression at the origin, activation chains and revo
   first binding bound before it attaches (a resolver re-entering finds it, and a reference that resolver releases is not
   its last), and only it takes its entry out (by identity): at its last release, a broken failure, `gone`, revocation
   and the host's close, each before anything is told, and never put back. `self.get` references, a private retry's
-  object and one made where the key's object is failed `waiting` over a link are never stored. Its bindings (one per
+  object and one made where the key's object is failed `waiting` over a link are never stored. It keeps its type's
+  name and its contract's current `VersionData`, never a reference's contract (whose `hostAddress` is a plugin
+  generation's code; decision "A shared remote object keeps no consumer's contract"). Its bindings (one per
   reference, in the order they joined): `hold` adds one (one joining a bound object records, per member it has not seen,
   the replica's count of values then: every member when the object is not live, else those failed or missing;
   `Replica.generation`), `unhold` removes one (not the last: `cancelCalls` on the current hold, nothing else sent; the
@@ -230,8 +242,10 @@ within each link's limits, compression at the origin, activation chains and revo
   its references' last values; one it lacks fails, `forbidden` when not granted), `call` (only while live; one it lacks
   fails likewise), `retry` (sends `retry` while failed on an open link, for every binding; after a part past the limits
   only the retrying binding moves, `Binding.transfer`, to a private `RemoteObject` with copies of the replicas,
-  `Replica.fork`, placed anew with `host.pathOf` and held with a new id, now or on that path's next link; a placement
-  that throws fails only that object broken). Its holds made while the object that declared it activates carry that
+  `Replica.fork`, placed first by the retrying binding's own contract with `host.placementOf`, its path, hold address
+  and span's address kind from that one placement, and held with a new id, now or on that path's next link; a
+  placement that throws fails only that object broken; a binding released or moved while the placement ran gets
+  nothing, and the path it made is told `unused`). Its holds made while the object that declared it activates carry that
   object's chain (`activationChain`). A snapshot or state part past the link's limits fails only its hold (`tooLarge`):
   released at the provider, out of the table, every reference broken `too_large/part` and moved to the host's `unplaced`
   path, so no reconnect holds it and no route resolves for it, until `retry`; the message's other entries apply. Its
