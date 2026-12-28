@@ -309,7 +309,7 @@ import { createCodingTools } from "@earendil-works/pi-durable/tools";
 registry.install(createCodingTools({ images: await createNodePiImages({ worker: false }) }));
 ```
 
-`createCodingTools()` takes `read`'s options, `maxLines` and `maxBytes` (which bound both what `read` returns and what the model sees of `bash`), and `bash` for the bash tool's own: `prepare`, which changes a command's working directory or environment before it runs (`prepare(execution)` may set `execution.env` or turn `inheritEnv` off), and `commandPrefix`. A host whose tools carry an identity into programs sets it there:
+`createCodingTools()` takes `read`'s options, `maxLines` and `maxBytes` (which bound both what `read` returns and what the model sees of `bash`), and `bash` for the bash tool's own: `prepare`, which changes a command's working directory or environment before it runs (`prepare(execution)` may set `execution.env`, set one of its variables to `undefined` to remove it from the environment the command inherits, or turn `inheritEnv` off), and `commandPrefix`. A host whose tools carry an identity into programs sets it there:
 
 ```typescript
 registry.install(

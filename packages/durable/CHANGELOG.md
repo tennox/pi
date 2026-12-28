@@ -4,6 +4,7 @@
 
 ### Added
 
+- `ShellExecOptions.env` and `BashExecution.env` take `undefined` as a variable's value, which removes that variable from the environment the command inherits instead of passing it down. Both implementations already did it (`NodeExecutionEnv`'s `getShellEnv` and the daemon's filter); the types say so now
 - `createCodingTools()` takes `bash`'s own options (`CodingToolsOptions.bash`): `prepare`, which changes a command's working directory or environment before it runs, and `commandPrefix`. Its `maxLines` and `maxBytes` stay the coding tools' own. A host whose tools carry an identity into programs — a session's id, say — sets it there
 
 ### Fixed

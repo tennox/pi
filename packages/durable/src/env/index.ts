@@ -383,7 +383,11 @@ export interface ShellExecResult {
 
 export interface ShellExecOptions {
 	cwd?: string;
-	env?: Record<string, string>;
+	/**
+	 * Added to the environment the command inherits: a variable set to `undefined` is removed from it, so the command
+	 * does not see one the environment would pass down (`NodeExecutionEnv.shellEnv`, a daemon's own).
+	 */
+	env?: Record<string, string | undefined>;
 	inheritEnv?: boolean;
 	timeout?: number;
 	/**

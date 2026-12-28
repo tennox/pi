@@ -170,7 +170,7 @@ const MUTATIONS: readonly Mutation[] = [
 	{
 		rule: "a command runs with the session's id in its environment, as the coding agent's bash tool gives it",
 		file: `${T}/worker.ts`,
-		find: "\t\t\t\t\t\t\t\tprepare: (execution) => {\n\t\t\t\t\t\t\t\t\texecution.env.PI_SESSION_ID = runtime.session;\n\t\t\t\t\t\t\t\t},",
+		find: "execution.env.PI_SESSION_ID = runtime.session;\n",
 		replace: "",
 		tests: WORKER,
 		fails: "the id a command's environment carries",

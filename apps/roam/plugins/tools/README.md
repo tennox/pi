@@ -16,7 +16,10 @@ and change it.
   output limits the thing's `maxLines` and `maxBytes` (Durable's 2,000 lines and 50 KB by default), given as direct tools (not behind code mode). They act on the conversation's location (its machine and
   folder), never on the thing. `bash` runs each command with the session's id in `PI_SESSION_ID`, as the coding agent's
   bash tool gives it, so a program a command runs knows which session it serves: the id a session's address carries,
-  which is no `pi` session's id (a Pi Roam session has no session file, and the other `PI_*` variables are not set).
+  which is no `pi` session's id. As the coding agent does, it also gives `PI_MODEL` (the model the conversation runs
+  on) and `PI_REASONING_LEVEL` (its thinking level), so a commit a command makes can carry the model that made it.
+  `PI_SESSION_FILE` and `PI_PROVIDER` it never sets, and one inherited from its own parent is removed: a Pi Roam
+  session has no session file, and its provider is a thing of Pi Roam's own.
 - **Tool cards** in the transcript for each of the four: a command with its terminal output and exit code, an edit's
   changes as a diff with links to the file's lines, a write's content, a read's lines. All four fold into the run's
   line: a written file shows no chip after the answer (most writes are scratch work); an answer names the files it

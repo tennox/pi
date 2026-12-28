@@ -606,7 +606,7 @@ describe("durable tools", () => {
 		/** An environment where only the listed programs exist; it records each command and its env, and prints `output`. */
 		function programsEnv(installed: readonly string[], output: string, exitCode = 0) {
 			const commands: (string | readonly string[])[] = [];
-			const envs: (Record<string, string> | undefined)[] = [];
+			const envs: (Record<string, string | undefined> | undefined)[] = [];
 			class ProgramsEnv extends NodeExecutionEnv {
 				override async exec(
 					command: string | readonly string[],
@@ -862,6 +862,23 @@ describe("durable tools", () => {
 			expect(bash.outputLimits).toEqual({ maxLines: 10, maxBytes: 51200, retain: "tail" });
 			const result = await run(bash, { command: 'printf %s "$PI_SESSION_ID"' }, createEnv());
 			expect(result.streamed.join("")).toBe("s1");
+		});
+
+		it("unsets a variable the environment would pass down", async () => {
+			const { tools } = createCodingTools({
+				bash: {
+					prepare: (execution) => {
+						execution.env.PI_SESSION_FILE = undefined;
+					},
+				},
+			});
+			const bash = new Map((tools ?? []).map((tool) => [tool.name, tool])).get("bash")!;
+			const env = new NodeExecutionEnv({
+				cwd: createTempDir(),
+				shellEnv: { PI_SESSION_FILE: "/tmp/parent/session.jsonl" },
+			});
+			const result = await run(bash, { command: `printf %s "\${PI_SESSION_FILE-<unset>}"` }, env);
+			expect(result.streamed.join("")).toBe("<unset>");
 		});
 
 		it("does not spill output within the limits", async () => {

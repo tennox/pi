@@ -53,8 +53,16 @@ export default defineFacet((host, self) => {
 							maxBytes,
 							// A command runs with the session's id in its environment: a program it runs tells which session it serves.
 							bash: {
-								prepare: (execution) => {
+								prepare: async (execution, api, context) => {
 									execution.env.PI_SESSION_ID = runtime.session;
+									// The model this conversation runs on and its thinking level, as the coding agent's bash tool
+									// gives them: a commit a command makes carries the model that made it.
+									const agent = await api.agent(context);
+									execution.env.PI_MODEL = agent.model?.modelId;
+									execution.env.PI_REASONING_LEVEL = agent.thinkingLevel;
+									// Never these: a Pi Roam session has no session file, and its provider is a thing of Pi Roam's own.
+									execution.env.PI_SESSION_FILE = undefined;
+									execution.env.PI_PROVIDER = undefined;
 								},
 							},
 						}).tools ?? [],

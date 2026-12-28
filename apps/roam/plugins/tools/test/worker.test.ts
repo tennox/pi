@@ -73,11 +73,16 @@ function toolOf(part: HarnessPart, name: string): HarnessTool {
 
 /** Runs `part`'s tool `name` with `args` in the test's folder, as Durable calls it; the text the model gets. */
 async function run(part: HarnessPart, name: string, args: object) {
-	// Durable's coding tools read the environment, report diagnostics, stream output and answer what they streamed when
-	// the result omits it: nothing else of the execution API.
+	// Durable's coding tools read the environment, report diagnostics, stream output, answer what they streamed when the
+	// result omits it, and ask for the conversation's agent: nothing else of the execution API. The environment inherits
+	// the PI_* variables of a Pi Roam started from a `pi` session's shell, which a command must not see.
 	let streamed = "";
 	const api = {
-		env: new NodeExecutionEnv({ cwd: folder }),
+		agent: async () => ({ model: { provider: "p1", modelId: "m1" }, thinkingLevel: "high" }),
+		env: new NodeExecutionEnv({
+			cwd: folder,
+			shellEnv: { PI_SESSION_FILE: "/tmp/parent/session.jsonl", PI_PROVIDER: "parent-provider" },
+		}),
 		diagnostic: () => {},
 		output: (chunk: string) => {
 			streamed += chunk;
@@ -153,6 +158,30 @@ describe("the coding tools' harness part", () => {
 				await run(part, "bash", { command: 'printf %s "$PI_SESSION_ID"' }),
 				S1,
 				"the id a command's environment carries",
+			),
+		);
+	});
+
+	it("runs a command with the model and thinking level of the conversation's agent", async () => {
+		const tools = await seeded(n);
+		await giving([tools], async (part) =>
+			assert.equal(
+				await run(part, "bash", { command: 'printf %s "$PI_MODEL/$PI_REASONING_LEVEL"' }),
+				"m1/high",
+				"the model and the thinking level",
+			),
+		);
+	});
+
+	it("removes the PI_* variables Pi Roam has none of, also when the parent had them", async () => {
+		const tools = await seeded(n);
+		await giving([tools], async (part) =>
+			assert.equal(
+				await run(part, "bash", {
+					command: `printf "%s|%s" "\${PI_SESSION_FILE-<unset>}" "\${PI_PROVIDER-<unset>}"`,
+				}),
+				"<unset>|<unset>",
+				"no session file and no provider",
 			),
 		);
 	});
