@@ -315,7 +315,7 @@ async function getShellConfig(customShellPath?: string): Promise<Result<ShellCon
 
 function getShellEnv(
 	baseEnv?: NodeJS.ProcessEnv,
-	extraEnv?: Record<string, string>,
+	extraEnv?: Record<string, string | undefined>,
 	inheritEnv = true,
 ): NodeJS.ProcessEnv {
 	if (!inheritEnv) return { ...extraEnv };

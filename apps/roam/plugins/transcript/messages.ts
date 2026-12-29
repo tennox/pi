@@ -93,6 +93,8 @@ export const messages = transcriptPlugin.messages({
 		/** A run's line: before its first step, a thought being written, the count of its steps, its time. */
 		working: "Working…",
 		thinking: "Thinking…",
+		/** In place of a going run's time while the page is not connected: what it shows is what Pi sent last (`RunTime`). */
+		waitingForPi: "Waiting for Pi…",
 		steps: (count: number) => (count === 1 ? "1 step" : `${count} steps`),
 		/** How long a step's call ran: milliseconds below a second, tenths below ten, then whole seconds and minutes. */
 		stepTime: (ms: number) =>

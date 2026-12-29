@@ -1,5 +1,6 @@
 // The connection to the server (`connection.tsx`) in Chromium. Only the desktop shows the status label, but the
-// accessibility tree gives it at both widths. Skipped without `PI_ROAM_BROWSER_TESTS=1` and `CHROMIUM_BIN`.
+// accessibility tree gives it at both widths; the band over the view (`stale-bar.tsx`) says what the page shows
+// meanwhile, at both widths. Skipped without `PI_ROAM_BROWSER_TESTS=1` and `CHROMIUM_BIN`.
 // roam-test: service worker (the offline status with the server gone)
 
 import assert from "node:assert/strict";
@@ -24,6 +25,8 @@ describe("the connection status", { skip: BROWSER_SKIP }, () => {
 					assert.equal(end.width, (await browser.box("[data-title-bar] [data-account]")).width, "no idle gap");
 					await page.server.stop(context);
 					await browser.wait(`${STATUS} !== null`);
+					await browser.wait(`document.querySelector("[data-stale-bar]") !== null`);
+					assert.equal(await browser.text("[data-stale-bar]"), "Showing what Pi sent last", "what the page shows");
 					const icon = await browser.box("[data-connection] svg");
 					const status = await browser.box("[data-connection]");
 					const account = await browser.box("[data-title-bar] [data-account]");

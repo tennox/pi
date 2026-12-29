@@ -263,6 +263,8 @@ export const catalog = {
 		changesShort: (count: number) => `${count} 項變更`,
 		connecting: "連線中…",
 		offline: "離線",
+		opening: "正在開啟…",
+		showingLast: "正在顯示 Pi 最後傳送的內容。",
 		account: (name: string) => `${name}，您的設定`,
 		me: "您的設定",
 		signOut: "登出",

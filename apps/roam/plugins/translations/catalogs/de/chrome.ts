@@ -276,6 +276,8 @@ export const catalog = {
 		changesShort: (count: number) => (count === 1 ? "1 Änderung" : `${formatNumber(count)} Änderungen`),
 		connecting: "Verbindung wird hergestellt…",
 		offline: "Offline",
+		opening: "Wird geöffnet…",
+		showingLast: "Zeigt, was Pi zuletzt gesendet hat.",
 		account: (name: string) => `${name}, deine Einstellungen`,
 		me: "Deine Einstellungen",
 		signOut: "Abmelden",

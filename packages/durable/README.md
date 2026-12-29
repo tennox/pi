@@ -309,6 +309,20 @@ import { createCodingTools } from "@earendil-works/pi-durable/tools";
 registry.install(createCodingTools({ images: await createNodePiImages({ worker: false }) }));
 ```
 
+`createCodingTools()` takes `read`'s options, `maxLines` and `maxBytes` (which bound both what `read` returns and what the model sees of `bash`), and `bash` for the bash tool's own: `prepare`, which changes a command's working directory or environment before it runs (`prepare(execution)` may set `execution.env`, set one of its variables to `undefined` to remove it from the environment the command inherits, or turn `inheritEnv` off), and `commandPrefix`. A host whose tools carry an identity into programs sets it there:
+
+```typescript
+registry.install(
+	createCodingTools({
+		bash: {
+			prepare: (execution) => {
+				execution.env.PI_SESSION_ID = sessionId;
+			},
+		},
+	}),
+);
+```
+
 Images also reach the model through other tools' results (an MCP tool, code mode's `image()`) and through a host's input. `@earendil-works/pi-durable/images/fit` fits those to the conversation model's limits with any processor, before they are stored, so the transcript, and the provider's prompt cache, never changes later. `createFitImagesExtension(images)` is an `afterTool` hook for every result the model gets, and says what changed in an `info` diagnostic; `fitImage(bytes, mimeType, imageLimits(model), images)` fits an attachment before the host submits it, and returns notes for the model. Every image is decoded, as the coding agent does, so a damaged one never reaches the transcript; one that cannot be prepared is left out with a note.
 
 ```typescript

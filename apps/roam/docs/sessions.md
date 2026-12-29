@@ -360,7 +360,9 @@ spec): while the agent works each step rolls in as it happens, a braille comet (
 the place of the steps' icons (a stand-in for the design's sign of a working agent), the newest in the present tense from its card
 (`running`, else `describe`; `call-words.tsx`), the newest thought below the line (`Ticker.Detail`); once over, a
 summary from the cards' `summary` ("Thought" for a run of only thinking, "used web_fetch 3 times" for a tool without a
-summary) with its step count and the run's time. Its steps are never rows: inside a session area (`useSessionSide`)
+summary) with its step count and the run's time; while the page is not connected (`PageConnection`) a going run's time
+stands at "Waiting for Pi…" instead of counting a run the page no longer sees: what it shows is what Pi sent last. Its
+steps are never rows: inside a session area (`useSessionSide`)
 the line is a button with a chevron that shows the run in the steps view (`StepsPane`, `steps-view.tsx` on the Timeline
 stand-in, `stand-ins/timeline.tsx`; on a phone in a sheet over the transcript instead, `steps-sheet.tsx`, one per
 transcript outside its rows; its open steps: the one pressed, else the newest call going on, until the reader's own

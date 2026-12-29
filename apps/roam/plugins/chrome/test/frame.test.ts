@@ -218,6 +218,30 @@ describe("the frame", { skip: BROWSER_SKIP }, () => {
 			);
 		});
 	}
+
+	// Manu: a press on a slow link kept the page before it drawn, with nothing saying the new one was loading.
+	it("says a move is still loading while the page before it stays drawn", async () => {
+		await chromePage("anna", async (page, { pi, A, C }, writes) => {
+			await recordFrames(page);
+			await page.open(pathTo([pi, A, C], "?app=roam-test-app.app"));
+			await page.browser.wait(`document.querySelector("[data-app]") !== null`);
+			// A place the page never saw: its Locate is the one the gate holds.
+			const fresh = await writes.workspace("Fresh", A);
+			await gateFrames(page, LOCATE);
+			await page.browser.evaluate(
+				`history.pushState({ roamEntry: crypto.randomUUID() }, "", ${JSON.stringify(pathTo([pi, A, fresh], "?app=roam-test-app.app"))})`,
+			);
+			await page.browser.wait(`document.querySelector("[data-opening]") !== null`);
+			assert.equal(await page.browser.evaluate(`document.querySelector("[data-opening]")?.textContent`), "Opening…");
+			assert.equal(
+				await page.browser.evaluate(`document.querySelector("[data-app]") !== null`),
+				true,
+				"the page before it stays",
+			);
+			await releaseFrames(page);
+			await page.browser.wait(`document.querySelector("[data-opening]") === null`);
+		});
+	});
 });
 
 describe("the frame in an app's window (ERNDL-1209)", { skip: BROWSER_SKIP }, () => {
@@ -422,6 +446,9 @@ const FIRST = "[data-top-bar] [data-title-bar-item]";
 
 /** The Pi mark to Home at the bar's start in a browser tab. */
 const HOME = "[data-top-bar] [data-title-bar-home]";
+
+/** The things layer's `Locate`, whose frames the gate holds to keep a move loading (as `test/app-links.test.ts` does). */
+const LOCATE = "pi.things.locate";
 
 const NOT_AVAILABLE = `document.querySelector("[data-things-not-available]") !== null`;
 

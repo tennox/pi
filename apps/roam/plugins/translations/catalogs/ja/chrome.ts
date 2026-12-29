@@ -269,6 +269,8 @@ export const catalog = {
 		changesShort: (count: number) => `${formatNumber(count)}件の変更`,
 		connecting: "接続中…",
 		offline: "オフライン",
+		opening: "開いています…",
+		showingLast: "Pi が最後に送った内容を表示しています。",
 		account: (name: string) => `${name}、自分の設定`,
 		me: "自分の設定",
 		signOut: "サインアウト",

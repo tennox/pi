@@ -6,12 +6,14 @@
 // scope, on its own element, whatever it shows; an app keeping the reader in (`chrome: "app"`, the chrome not said
 // shown) switches the page-level commands off, one showing the chrome doesn't; a page hold's title-bar item shows in
 // the bar on every page, after the screen's items (the browser's fold: `frame.test.ts`); the bar starts with the Pi
-// mark, a link Home, for an app drawing no way of its own there.
+// mark, a link Home, for an app drawing no way of its own there; while the page is not connected, a band over the
+// view says what it shows is what Pi sent last (`stale-bar.tsx`), and it takes its room rather than covering the view.
 // roam-test: plugins test/plugins/test-app test/plugins/test-home test/plugins/chrome-kinds
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { defineFacet } from "@earendil-works/pi-roam/v1";
+import { DESKTOP, PHONE } from "@earendil-works/pi-roam/v1/testing";
 import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { type Command, pageHold, plugin, useCommand } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
@@ -163,4 +165,31 @@ describe("the frame", () => {
 		// No app to pin: the address stays as it is.
 		assert.equal(here(), "/");
 	});
+
+	for (const viewport of [DESKTOP, PHONE])
+		it(`says the page is what Pi sent last while it is not connected, in a band above the view (${viewport.phone ? "phone" : "desktop"})`, async () => {
+			const { page } = await chromePage({
+				address: ({ PI, A, C }) => `/w/${PI}/${A}/${C}?app=roam-test-app.app`,
+				viewport,
+			});
+			await drawn("[data-app] [data-items]", "the page's view");
+			assert.equal(document.querySelector("[data-stale-bar]"), null, "nothing while connected");
+			page.connection("waiting");
+			await drawn("[data-stale-bar='waiting']", "the band");
+			assert.equal(
+				document.querySelector("[data-stale-bar]")?.textContent,
+				"Showing what Pi sent last",
+				"what the page shows meanwhile",
+			);
+			const band = document.querySelector("[data-stale-bar]")!.getBoundingClientRect();
+			const main = document.querySelector("main")!.getBoundingClientRect();
+			assert.ok(band.height > 0, "it takes its room");
+			assert.ok(band.bottom <= main.top, "above the view, not over it");
+			assert.equal(band.width, window.innerWidth, "across the page");
+			page.connection("connecting");
+			await drawn("[data-stale-bar='connecting']", "the band, still there while it reconnects");
+			page.connection("connected");
+			await waitFor(() => assert.equal(document.querySelector("[data-stale-bar]"), null, "gone again"));
+			assert.deepEqual(page.errors, []);
+		});
 });

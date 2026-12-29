@@ -8826,7 +8826,10 @@ agree.
 
 **While the next address loads** (its path rows, what draws it), the page showed last stays drawn as it was, the
 same component, so an app's frame and what it holds (the coding app's rail) survive a move inside the app; nothing of
-the next address shows before it is decided. An app is kept only while its plugin registers it, its registration and
+the next address shows before it is decided, but a move past 200 ms shows that it loads: a hairline sliding across the
+main area's top, over the page kept (2 px, Elanor's information fill, no room of its own) and "Opening…" to a screen
+reader, gone when the next page is decided; a move that decides at once shows nothing (the chrome's `OpeningLine`). An
+app is kept only while its plugin registers it, its registration and
 the registry read anew from the live registry by its id (one reloaded draws its new registration, one removed
 nothing, the chrome staying around it with what it holds, an open sheet too). An apply never leaves a retired
 generation's code drawn however long the next address loads: the reload's end mounts the page anew (section 21, "Plugins"), dropping the page kept: the page shows as at its
@@ -9993,7 +9996,12 @@ instead (no plugin named, the repair at the command line: `pi-roam status` and t
   the status's name); on a phone compact (its icon and "1 change" or
   "Restart", the full words its accessible name). A person who isn't an owner never holds `pi.control.plugins`.
 - **The connection** is a chip in its colour (connecting, offline) with its word, also its accessible name as the
-  Plugins chip's is, shown only while not connected, at both widths.
+  Plugins chip's is, shown only while not connected, at both widths. The page keeps its last answers while it is not
+  connected (section 5, "Holds: read, data, can"): a band under the bar says what that means for them, "Showing what Pi
+  sent last", in the warning pair, above the view and taking its own room so it covers nothing, shown after 400 ms (a
+  wake or a server restart that reconnects at once never blinks it) and gone the moment the page is connected; a count
+  the page makes from Pi's last answer (a run's time, section 18's transcript) stands, saying what it waits for, while
+  the band shows.
 - **The account**, the bar's last item for every app, is the person's name (on a phone their icon), a link opening their own modal route over the page shown
   (section 21, "Modal routes"; a history step), named by their name and what it opens ("Anna, your settings"); no menu.
   Sign out is in the modal route (section 10): at the side navigation's foot on a desktop, below the sections' rows on a

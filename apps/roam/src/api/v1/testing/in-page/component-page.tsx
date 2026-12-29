@@ -19,6 +19,7 @@ import { CSPProvider } from "@earendil-works/elanor-react";
 import {
 	type AnyKind,
 	BACKGROUND_CONTEXT,
+	type ConnectionState,
 	defineFacet,
 	type Host,
 	type IdOf,
@@ -111,6 +112,9 @@ export type ComponentPage = CaseWorld & {
 	readonly errors: readonly unknown[];
 	rendered(name: string): readonly (string | null)[];
 	setViewport(viewport: Viewport): Promise<void>;
+	/** Says what the page's connection to Pi is (`PageConnection`), as a page that lost its link has it:
+	 * `connecting`, `waiting` or `connected`. */
+	connection(state: ConnectionState): void;
 	/** Collects the page's garbage: after it, a `WeakRef` to what nothing holds is empty. React holds its last render. */
 	collectGarbage(): Promise<void>;
 	/** Changes the device's language, live. */
@@ -207,6 +211,9 @@ async function started(options: ComponentPageOptions, closers: Closers): Promise
 	closers.add(recordMoves(moves));
 	const host = createHost<PiRoamPrincipal>({ principalKey: callerKey, onError: (error: HostError) => report(error) });
 	closers.add(() => host.close(BACKGROUND_CONTEXT));
+	// The page's connection, as a case sets it (`connection`): connected until one says otherwise.
+	let state: ConnectionState = "connected";
+	let setConnection: ((next: ConnectionState) => void) | undefined;
 	const socket = new WebSocket(`${location.origin.replace(/^http/, "ws")}/chord`, [
 		LINK_PROTOCOL,
 		`${TOKEN_PROTOCOL}${token}`,
@@ -228,7 +235,15 @@ async function started(options: ComponentPageOptions, closers: Closers): Promise
 	const { failed } = await host.load(
 		[
 			{ name: "chord.translations", facet: translationsFacet<PiRoamPrincipal>() },
-			{ name: "pi.page", facet: pageFacet({ now: () => "connected", follow: () => {} }) },
+			{
+				name: "pi.page",
+				facet: pageFacet({
+					now: () => state,
+					follow: (set) => {
+						setConnection = set;
+					},
+				}),
+			},
 			{ name: "pi.things", facet: thingsPageFacet },
 			...builtIns,
 			...own,
@@ -289,6 +304,10 @@ async function started(options: ComponentPageOptions, closers: Closers): Promise
 		moves,
 		calls,
 		frames,
+		connection: (next) => {
+			state = next;
+			setConnection?.(next);
+		},
 		errors: reports,
 		rendered: (name) => {
 			const keys = renders.get(name) ?? [];

@@ -54,7 +54,8 @@ export type ShellStructuredOutput = Static<typeof shellStructuredOutputSchema>;
 export interface BashExecution {
 	command: string;
 	cwd: string;
-	env: Record<string, string>;
+	/** Added to the environment the command inherits; `undefined` removes a variable from it. */
+	env: Record<string, string | undefined>;
 	inheritEnv: boolean;
 }
 

@@ -1,0 +1,56 @@
+/* A move still loading (opening-line.tsx): a hairline at the main area's top, over the page the frame keeps drawn, in
+ * no room of its own; its words are for screen readers only. */
+
+.line {
+	/* Out of the frame's flow (no room of its own) and above the main area, which is a stacking context of its own. */
+	position: relative;
+	z-index: 2;
+	display: block;
+	block-size: 0;
+	pointer-events: none;
+}
+
+.line[data-opening]::after {
+	content: "";
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	block-size: 2px;
+	inline-size: 30%;
+	background: var(--semantic-color-background-fill-primary-information);
+	animation: opening 1.1s ease-in-out infinite;
+}
+
+/* The row an app shares is the app's own (`frame.module.css`): the line lies under it, where the app's content starts. */
+[data-bar="row"] > .line {
+	transform: translateY(var(--title-row-block-size));
+}
+
+/* A segment across the width and back: the line's own width is 30% of the frame's, so 334% carries it past the end. */
+@keyframes opening {
+	from {
+		transform: translateX(-100%);
+	}
+
+	to {
+		transform: translateX(334%);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.line[data-opening]::after {
+		inline-size: 100%;
+		transform: none;
+		opacity: 0.5;
+		animation: none;
+	}
+}
+
+/* The words stay in the accessibility tree without covering the line. */
+.words {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}

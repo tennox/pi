@@ -1,7 +1,8 @@
 // A run's line (`rows/activity-row.tsx`, `ActivityRow`) in a page, counting renders: while the answer streams
 // the arguments of 20 calls, a token of one call's arguments renders that call's words alone, never its 19 siblings';
 // a going run of 30 done steps renders only the step that joins it, and only it again when its result comes; the steps
-// view showing another run renders only the lines of the run it left and the run it shows.
+// view showing another run renders only the lines of the run it left and the run it shows; a run's time counts only
+// while the page is connected, saying what it waits for while it is not (`RunTime`).
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -187,6 +188,34 @@ describe("a run's line", () => {
 		await page.user.click(document.querySelector("[data-marked]")!);
 		await waitFor(() => assert.ok(document.querySelector('[data-marked="false true"]') !== null));
 		assert.deepEqual([...page.rendered("ActivityRow")].sort(), ["0", "1"], "the line left and the line shown");
+		assert.deepEqual(page.errors, []);
+	});
+
+	it("stops the run's time while the page is not connected, and says what the line waits for", async () => {
+		const { live, flush } = liveStore();
+		live.set({ "pi.live": { run: { taskId: 1, inputs: [], turns: 1 } } });
+		flush();
+		const shared = {
+			model: { live },
+			session: ids.session("session"),
+			conversation: ids.conversation("1"),
+			shown: { watch: () => () => {} },
+			waiting: { show: () => () => {} },
+		} as unknown as TranscriptShared;
+		const page = await componentPage({ builtIns: [] });
+		page.render(
+			<TranscriptContext value={shared}>
+				<ActivityRow line="act" steps={NO_STEPS} state="going" after={false} answeredAt={undefined} />
+			</TranscriptContext>,
+		);
+		/** The line's words, its end (the run's time) among them. */
+		const line = () => document.querySelector("[data-transcript-activity]")?.textContent ?? "";
+		await waitFor(() => assert.match(line(), /Working/));
+		assert.doesNotMatch(line(), /Waiting for Pi/);
+		page.connection("waiting");
+		await waitFor(() => assert.match(line(), /Waiting for Pi/));
+		page.connection("connected");
+		await waitFor(() => assert.doesNotMatch(line(), /Waiting for Pi/));
 		assert.deepEqual(page.errors, []);
 	});
 });

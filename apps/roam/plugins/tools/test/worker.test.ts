@@ -1,7 +1,8 @@
 // The coding tools' harness part (target §6), as the worker facet contributes it to `pi.harness.parts`, given
 // the coding tools an agent holds (real references, held as the session's worker on a server with the things plugin,
 // `kindServer`): nothing held gives nothing; the nearest held gives exactly Durable's tools it doesn't switch off, each
-// `direct`, with Durable's fields unchanged and no `scope`, read and bash within the thing's output limits; a nearer one (Override here) replaces Pi's whole, and a
+// `direct`, with Durable's fields unchanged and no `scope`, read and bash within the thing's output limits, a command
+// with the session's id in its environment; a nearer one (Override here) replaces Pi's whole, and a
 // tool built from Pi's before refuses its call; a switch flipped calls the part again (its `again`), `manage`'s too
 // (withholding the kind's own tools while off, Durable's kept), and a rename doesn't; a call emitted before the refresh is refused, as is one on a reference denied or ended since; a call on a
 // reference loading again waits until it settles and runs only if it is live and granted then. Agents: a session's own
@@ -70,12 +71,27 @@ function toolOf(part: HarnessPart, name: string): HarnessTool {
 	return tool;
 }
 
-/** Runs `part`'s tool `name` with `args` in the test's folder, as Durable calls it; its output's text. */
+/** Runs `part`'s tool `name` with `args` in the test's folder, as Durable calls it; the text the model gets. */
 async function run(part: HarnessPart, name: string, args: object) {
-	// Durable's coding tools read the environment and report diagnostics; nothing else of the execution API.
-	const api = { env: new NodeExecutionEnv({ cwd: folder }), diagnostic: () => {}, output: () => {} };
+	// Durable's coding tools read the environment, report diagnostics, stream output, answer what they streamed when the
+	// result omits it, and ask for the conversation's agent: nothing else of the execution API. The environment inherits
+	// the PI_* variables of a Pi Roam started from a `pi` session's shell, which a command must not see.
+	let streamed = "";
+	const api = {
+		agent: async () => ({ model: { provider: "p1", modelId: "m1" }, thinkingLevel: "high" }),
+		env: new NodeExecutionEnv({
+			cwd: folder,
+			shellEnv: { PI_SESSION_FILE: "/tmp/parent/session.jsonl", PI_PROVIDER: "parent-provider" },
+		}),
+		diagnostic: () => {},
+		output: (chunk: string) => {
+			streamed += chunk;
+		},
+		retainedOutput: () => ({ text: streamed, truncated: false }),
+	};
 	const result = await toolOf(part, name).execute(args as never, api as never, context);
-	return (result.output ?? []).map((piece) => (piece.type === "text" ? piece.text : "")).join("");
+	const output = (result.output ?? []).map((piece) => (piece.type === "text" ? piece.text : "")).join("");
+	return output === "" ? streamed : output;
 }
 
 /** Starts `part`'s `again`: a promise settling at its first refresh, and its stop. */
@@ -133,6 +149,41 @@ describe("the coding tools' harness part", () => {
 			const read = await run(part, "read", { path: "long.txt" });
 			assert.ok(read.includes("line 100") && !read.includes("line 101\n"), read.slice(-200));
 		});
+	});
+
+	it("runs a command with the session's id in its environment, as the coding agent's bash tool does", async () => {
+		const tools = await seeded(n);
+		await giving([tools], async (part) =>
+			assert.equal(
+				await run(part, "bash", { command: 'printf %s "$PI_SESSION_ID"' }),
+				S1,
+				"the id a command's environment carries",
+			),
+		);
+	});
+
+	it("runs a command with the model and thinking level of the conversation's agent", async () => {
+		const tools = await seeded(n);
+		await giving([tools], async (part) =>
+			assert.equal(
+				await run(part, "bash", { command: 'printf %s "$PI_MODEL/$PI_REASONING_LEVEL"' }),
+				"m1/high",
+				"the model and the thinking level",
+			),
+		);
+	});
+
+	it("removes the PI_* variables Pi Roam has none of, also when the parent had them", async () => {
+		const tools = await seeded(n);
+		await giving([tools], async (part) =>
+			assert.equal(
+				await run(part, "bash", {
+					command: `printf "%s|%s" "\${PI_SESSION_FILE-<unset>}" "\${PI_PROVIDER-<unset>}"`,
+				}),
+				"<unset>|<unset>",
+				"no session file and no provider",
+			),
+		);
 	});
 
 	it("leaves out the tools switched off", async () => {

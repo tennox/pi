@@ -160,7 +160,9 @@ frame starts over then.
 A hold answers a `Hold`: `loading`, `unavailable` (denied, revoked, gone; `why`, the refusal's words where the host
 gave some), `failed` (`error`, its words), or `ready` with `held` (also while the link is down or the object
 rebinds: `held` is the last one, calls wait, and the answer stays the same object, so a reconnect renders no holder;
-the page's connection itself is `PageConnection`'s, for the rare screen that refetches on it). `held.data` promises
+the page's connection itself is `PageConnection`'s, for the rare screen that refetches on it, for the band that says
+the page is what Pi sent last and for a count that must stand still meanwhile — not for a hold's states). `held.data`
+promises
 only what is surely read: a conditional read (`flag ? ["list"] : ["list", "order"]`) gives `order` only where its
 alternative read it, a widened read (`string[]`) gives its members as optional.
 
@@ -715,7 +717,17 @@ useEffect(() => setParentSummary(summary), [summary]); // the parent renders, th
   on phones with a count for updates and changes (9+ above nine). The full status always names the link. The page's
   connection is informational: an amber syncing cloud while connecting, a red crossed-out cloud while offline, and
   nothing while connected. The desktop also shows the localized label. Both layouts keep one polite live region
-  mounted, empty while connected, so the first disconnect and subsequent changes can be announced. No π, no app
+  mounted, empty while connected, so the first disconnect and subsequent changes can be announced. **While the page
+  is not connected, a band under the bar says what that means for the data**: "Showing what Pi sent last"
+  (`plugins/chrome/stale-bar.tsx`, `data-stale-bar`). It is the sentence a reader who comes back to a screen left in
+  another window needs: the page keeps its last answers while its link is down (`PageConnection`, "Holds: read, data,
+  can"), so without it an old screen reads as a live one. It takes its own room above the view (never covering it),
+  shows after 400 ms so a wake or a server restart that reconnects at once does not blink it, keeps its icon on the
+  attempt it is in, and goes the moment the page is connected. What counts on from the page's last answer (a run's
+  time in the transcript) stands meanwhile, saying what it waits for. **A move whose page is not decided yet keeps the
+  page before it drawn** ("While the next address loads", target-api §21): a press on a slow link would read as
+  nothing happening, so after 200 ms a hairline slides across the main area's top (`plugins/chrome/opening-line.tsx`,
+  `data-opening`) and a screen reader hears "Opening…"; a move that decides at once never blinks it. No π, no app
   switcher, no app's or screen's name: the bar names nothing itself (an app's own rail says where the page is; apps are
   switched from the main area, ⌘K's Switch app and the host's Back and Forward). Never draw a bar of your own. A control
   that must stay in reach while the main area changes (the coding app's ☰ on a phone, where its rail has no room) goes
