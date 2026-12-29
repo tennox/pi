@@ -8,7 +8,11 @@
 // row's free space (`TitleRow`, `useTitleRow`). Native windows keep a separate bar even in full screen. The page's
 // holds (`pageHold`) render here, outside every view, for the page's life, inside the title bar's state and after the
 // chrome: a hold's `TitleBarItem` shows in the bar on every page, after the app's and the screen's items in tree order,
-// so it folds into ⋯ before them. The modal route the address names (`ModalRouteHost`) is drawn over whatever the frame
+// so it folds into ⋯ before them. While the page is not connected, a band between the bar and the view says that what
+// the page shows is what Pi sent last (`StaleBar`), taking its own room so it never covers the view. A move whose page
+// is not decided yet keeps the page before it drawn, so after `OPENING_AFTER_MS` a hairline says it loads
+// (`OpeningLine`): a press on a slow link does not read as nothing happening. The modal route the address names
+// (`ModalRouteHost`) is drawn over whatever the frame
 // shows, from the page's start; the frame reads only the page's part of the address and keeps the main area's history
 // entries apart (`EntryScroll`), so a modal route opened, changed or closed renders nothing of the frame or the page.
 
@@ -31,7 +35,7 @@ import {
 	useMainCommandScope,
 	useRoute,
 } from "@earendil-works/pi-roam/v1/web/kit";
-import { type RefObject, useCallback, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChromeChoice } from "./chrome-choice.ts";
 import { PageCommands } from "./commands.tsx";
 import { HostNeedsSeparateBar } from "./contract.web.ts";
@@ -41,9 +45,11 @@ import styles from "./frame.module.css";
 import { HoldBoundary } from "./hold-boundary.tsx";
 import { messages } from "./messages.ts";
 import { ModalRouteHost } from "./modal-route-host.tsx";
+import { OpeningLine } from "./opening-line.tsx";
 import { PLUGINS_PAGE, useOwner, usePluginsChip } from "./plugins-chip.tsx";
 import { useSharedRow } from "./shared-row.ts";
 import { ShownPage } from "./shown-page.ts";
+import { StaleBar } from "./stale-bar.tsx";
 import { type BarForm, TitleBar, TitleBarProvider } from "./title-bar.tsx";
 import { TitleRowContext } from "./title-row.ts";
 import { ViewBoundary } from "./view-boundary.tsx";
@@ -65,6 +71,12 @@ export function Frame() {
 		</TitleBarProvider>
 	);
 }
+
+/**
+ * How long a move may take before the line says it is still loading: one that decides at once (a cached page, a fast
+ * link) never blinks it.
+ */
+const OPENING_AFTER_MS = 200;
 
 /** The chrome around the page's view. */
 function Chrome() {
@@ -91,6 +103,17 @@ function Chrome() {
 	if (!decided && page.kind !== "loading") setDecided(true);
 	const keptIn = page.kind === "app" && page.app.chrome === "app" && said !== true;
 	const bare = (page.kind === "loading" && !decided) || keptIn;
+	// A move whose page is not decided yet: the one before it stays drawn (`useDrawnPage`), so a line says it loads.
+	const [opening, setOpening] = useState(false);
+	const moving = page !== next;
+	useEffect(() => {
+		if (!moving) {
+			setOpening(false);
+			return;
+		}
+		const timer = setTimeout(() => setOpening(true), OPENING_AFTER_MS);
+		return () => clearTimeout(timer);
+	}, [moving]);
 	// An app keeping the reader in (no chrome) gets no page-level commands either: no Cmd+K, no text size.
 	usePageCommands(!keptIn);
 	// The main area is the main command scope, on its own element: where a press starts with nothing focused (or with
@@ -140,6 +163,10 @@ function Chrome() {
 							row={row}
 						/>
 					)}
+					{/* Above the view, whether the bar is drawn or a view takes the whole page: what it shows may be older than
+					Pi's. */}
+					<StaleBar />
+					<OpeningLine shown={opening} />
 					<Layout.Main className={styles.main} ref={mainRef}>
 						<CommandScopeProvider scope={mainScope}>
 							<ChromeChoice.Provider value={setSaid}>

@@ -175,6 +175,16 @@
 	margin-block-start: var(--titlebar-area-y, 0px);
 }
 
+/* The band that says the page is not current (`stale-bar.tsx`): where a whole-page view starts, below an app's window
+ * controls, and below the row an app shares (which the app draws itself). */
+.frame[data-area="page"] > [data-stale-bar] {
+	margin-block-start: var(--titlebar-area-y, 0px);
+}
+
+.frame[data-bar="row"] > [data-stale-bar] {
+	margin-block-start: calc(var(--titlebar-area-y, 0px) + var(--title-row-block-size));
+}
+
 /* Each block padding no more than a quarter of the height left below the bar: a padding never shrinks, and in a short
  * window (a large text size) it would make the main area taller than that space and scroll the document, or leave the
  * view no room; the view keeps at least half. The bar counted at its tallest least height (the phone's touch target,

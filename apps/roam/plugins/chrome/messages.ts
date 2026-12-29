@@ -289,6 +289,11 @@ export const messages = chromePlugin.messages({
 		changesShort: (count: number) => (count === 1 ? "1 change" : `${count} changes`),
 		connecting: "Connecting…",
 		offline: "Offline",
+		// A move whose page is not decided yet (`opening-line.tsx`): heard, not read, while the page before it stays drawn.
+		opening: "Opening…",
+		// The band over the view while the page is not connected (`stale-bar.tsx`): the chip says which state, this
+		// says what it means for what the page shows.
+		showingLast: "Showing what Pi sent last",
 		// The account's name (`account.tsx`): the person's name as it shows, then what it opens; the modal route's name
 		// where the person's own is not drawn (the corner's menu and sheet, the modal route's navigation).
 		account: (name: string) => `${name}, your settings`,

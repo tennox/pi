@@ -6,11 +6,12 @@
 // the design's own sign of a working agent.
 
 import { Ticker } from "@earendil-works/elanor-react";
-import type { EpochMs, SessionId, TableItem } from "@earendil-works/pi-roam/v1";
+import type { ConnectionState, EpochMs, SessionId, TableItem } from "@earendil-works/pi-roam/v1";
 import {
 	type AssistantMessage,
 	BuildIcon,
 	ChevronRightIcon,
+	PageConnection,
 	useMessages,
 	useMessageText,
 	useRegistry,
@@ -385,22 +386,27 @@ function StreamingThought({ at }: { readonly at: number }) {
 
 /**
  * The run's time: counting while it goes on (written into the element each second: no render), its total after. From
- * its start (`from`, else when the line came), to `to`.
+ * its start (`from`, else when the line came), to `to`. A page that is not connected no longer sees the run: its time
+ * stands, and says why, instead of counting a run that may have ended before the page last heard from Pi.
  */
 function RunTime({ from, to }: { readonly from: number | undefined; readonly to: number | undefined }) {
 	const { t } = useMessages(messages);
 	const element = useRef<HTMLSpanElement>(null);
 	const [came] = useState(() => Date.now());
 	const start = from ?? came;
+	// The chip in the title bar names the state; here it is only what the line says of its run.
+	const state: ConnectionState | undefined = useRegistry(PageConnection);
+	const stale = state === "connecting" || state === "waiting";
 	useEffect(() => {
-		if (to !== undefined) return;
+		if (to !== undefined || stale) return;
 		const write = () => {
 			if (element.current !== null) element.current.textContent = t("elapsed", seconds(Date.now() - start));
 		};
 		write();
 		const timer = setInterval(write, 1000);
 		return () => clearInterval(timer);
-	}, [start, to, t]);
+	}, [start, to, stale, t]);
+	if (to === undefined && stale) return <span>{t("waitingForPi")}</span>;
 	return <span ref={element}>{to === undefined ? null : t("elapsed", seconds(to - start))}</span>;
 }
 

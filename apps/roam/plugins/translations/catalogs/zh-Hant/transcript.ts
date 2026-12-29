@@ -95,6 +95,7 @@ export const catalog = {
 		failures: (count: number) => `${formatNumber(count)} 個失敗`,
 		working: "處理中…",
 		thinking: "思考中…",
+		waitingForPi: "正在等待 Pi…",
 		steps: (count: number) => `${formatNumber(count)} 個步驟`,
 		stepTime: (ms: number) =>
 			ms < 1000

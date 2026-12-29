@@ -280,6 +280,8 @@ export const catalog = {
 		changesShort: (count: number) => (count === 1 ? "1 cambio" : `${formatNumber(count)} cambios`),
 		connecting: "Conectando…",
 		offline: "Sin conexión",
+		opening: "Abriendo…",
+		showingLast: "Mostrando lo último que envió Pi.",
 		account: (name: string) => `${name}, tus ajustes`,
 		me: "Tus ajustes",
 		signOut: "Cerrar sesión",

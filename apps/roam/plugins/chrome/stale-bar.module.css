@@ -1,0 +1,35 @@
+/* The page while its data may be older than Pi's (stale-bar.tsx): a band under the title bar, above the view, in
+ * Elanor's warning pair, its words selectable as any content's. */
+
+.bar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding-block: var(--semantic-dimension-space-padding-x-small);
+	/* The window's safe areas, as a drawer keeps them: the band reaches the window's edges on a phone. */
+	padding-inline: max(var(--semantic-dimension-space-padding-x-large), var(--safe-area-inset-left, 0px))
+		max(var(--semantic-dimension-space-padding-x-large), var(--safe-area-inset-right, 0px));
+	background: var(--semantic-color-background-fill-secondary-warning);
+	color: var(--semantic-color-text-on-secondary-fill-warning);
+	font: var(--semantic-typography-ui-label);
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+.bar > svg {
+	flex: none;
+	color: var(--semantic-color-icon-on-secondary-fill-warning);
+}
+
+/* A narrow window wraps the words under the icon rather than widening the page. */
+.words {
+	min-inline-size: 0;
+}
+
+@media (forced-colors: active) {
+	.bar {
+		forced-color-adjust: none;
+		border-block-end: var(--semantic-dimension-border-width-default) solid CanvasText;
+	}
+}

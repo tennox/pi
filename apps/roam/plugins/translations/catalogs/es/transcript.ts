@@ -80,6 +80,7 @@ export const catalog = {
 		failures: (count: number) => (count === 1 ? "1 error" : `${formatNumber(count)} errores`),
 		working: "Trabajando…",
 		thinking: "Pensando…",
+		waitingForPi: "Esperando a Pi…",
 		steps: (count: number) => (count === 1 ? "1 paso" : `${formatNumber(count)} pasos`),
 		stepTime: (ms: number) =>
 			ms < 1000

@@ -264,6 +264,8 @@ export const catalog = {
 		changesShort: (count: number) => `변경 ${formatNumber(count)}건`,
 		connecting: "연결 중…",
 		offline: "오프라인",
+		opening: "여는 중…",
+		showingLast: "Pi가 마지막으로 보낸 내용을 표시하고 있습니다.",
 		account: (name: string) => `${name}, 내 설정`,
 		me: "내 설정",
 		signOut: "로그아웃",

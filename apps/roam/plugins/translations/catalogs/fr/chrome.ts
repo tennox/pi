@@ -290,6 +290,8 @@ export const catalog = {
 			count <= 1 ? `${formatNumber(count)} modification` : `${formatNumber(count)} modifications`,
 		connecting: "Connexion…",
 		offline: "Hors ligne",
+		opening: "Ouverture…",
+		showingLast: "Affiche ce que Pi a envoyé en dernier.",
 		account: (name: string) => `${name}, vos paramètres`,
 		me: "Vos paramètres",
 		signOut: "Se déconnecter",
